@@ -22,8 +22,10 @@ function csvRows(src){
 }
 async function readCsv(gid){
   if(!/^\d{1,15}$/.test(gid))throw Error('分頁 gid 不合法');
+  // Never keep a separate 60-second Cloudflare edge cache of Google's published CSV.
+  // Google's own publication may still lag; the client tolerates brief rule/roster skew.
   const res=await fetch(csvUrl(gid),{
-    headers:{Accept:'text/csv,text/plain;q=0.9,*/*;q=0.5'},redirect:'follow',cf:{cacheTtl:60,cacheEverything:true}
+    headers:{Accept:'text/csv,text/plain;q=0.9,*/*;q=0.5'},redirect:'follow',cf:{cacheTtl:0,cacheEverything:false}
   });
   if(!res.ok)throw Error('Google Sheet HTTP '+res.status+' (gid '+gid+')');
   const body=await res.text();
@@ -60,7 +62,7 @@ export default {
       if(!gid)return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
       try{
         const csv=await readCsv(gid);
-        return new Response(request.method==='HEAD'?null:csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'public,max-age=60'}});
+        return new Response(request.method==='HEAD'?null:csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'no-store'}});
       }catch(err){return new Response('班別規則讀取失敗：'+String(err.message||err),{status:502,headers:textHeaders});}
     }
     if(url.pathname==='/api/events'){
@@ -69,7 +71,7 @@ export default {
       if(!gid)return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}});
       try{
         const csv=await readCsv(gid);
-        return new Response(request.method==='HEAD'?null:csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'public,max-age=60'}});
+        return new Response(request.method==='HEAD'?null:csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'no-store'}});
       }catch(err){return new Response('活動資料讀取失敗：'+String(err.message||err),{status:502,headers:textHeaders});}
     }
     if(url.pathname==='/api/sheet'||url.pathname==='/api/months'){
@@ -86,7 +88,7 @@ export default {
         const gid=map.mode==='legacy'?OLD_GID:map.months[targetMonth];
         if(!gid)return new Response(JSON.stringify({code:'MONTH_NOT_FOUND',month,message:'此月份尚未加入月份索引'}),{status:404,headers:jsonHeaders});
         const csv=await readCsv(gid);
-        return new Response(request.method==='HEAD'?null:csv,{status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'public,max-age=60','X-Sheet-Month':month||'legacy'}});
+        return new Response(request.method==='HEAD'?null:csv,{status:200,headers:{'Content-Type':'text/csv; charset=utf-8','Cache-Control':'no-store','X-Sheet-Month':month||'legacy'}});
       }catch(err){
         return new Response('讀取 Google Sheet 失敗：'+String(err.message||err),{status:502,headers:textHeaders});
       }
