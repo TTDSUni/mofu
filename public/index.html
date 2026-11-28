@@ -547,7 +547,7 @@
     </section>
 
     <div class="menu-ribbon">MENU</div>
-    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份會自動讀取對應的 Google 試算表分頁。週三固定公休；假日班次為早／中／晚，平日為早／晚，2026 年國定假日與補假自動使用假日班制（週三仍公休）。管理員在 Google 試算表更新班表，網站自動同步。</p>
+    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份會自動讀取對應的 Google 試算表分頁。週三固定公休；平假日班別與特殊班次由 Google 試算表的「班別規則」集中管理，國定假日自動切換假日班制。管理員在 Google 試算表更新班表，網站自動同步。</p>
 
     <div class="toolbar">
       <div class="tabs">
@@ -584,7 +584,7 @@
     <section id="adminPage" class="hidden">
       <div class="card">
         <div class="card-title"><h2>✦ Google 試算表連線設定</h2><span class="muted hint">A 版 · 線上資料來源</span></div>
-        <p>店長只需在 Google 試算表更新班表；網站會自動讀取公開的 CSV 資料，2026 年台灣國定假日自動套用假日班次。班別可使用「中+晚」等複合寫法，網站會自動展開顯示。此頁不提供直接編輯班次，以免出現不同步的本機版本。</p>
+        <p>店長只需在 Google 試算表更新班表；網站會自動讀取公開的 CSV 資料，2026 年台灣國定假日自動套用假日班次。班別可使用「中+晚」等複合寫法，新增特殊班次只要更新「班別規則」分頁，網站會自動展開顯示。此頁不提供直接編輯班次，以免出現不同步的本機版本。</p>
         <div class="note">請只發布「公開出勤表」工作表，勿放入手機、私人聯絡資料或尚未公開的內部資訊。Google 試算表編輯權限由 Google 帳號控制，無須把管理員密碼放進公開網頁。</div>
         <div class="form-grid" style="grid-template-columns:1fr;margin-top:15px">
           <label class="field">Google Sheet「發布到網路 → CSV」網址
@@ -658,6 +658,9 @@
     let events = [];
     let eventSyncError = "";
     let eventRequestCounter = 0;
+    let shiftRules = null;
+    let shiftRulesPromise = null;
+    let shiftRulesError = "";
 
     function formatDate(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
     function parseDate(s){ return new Date(s + 'T12:00:00'); }
@@ -701,10 +704,80 @@
       if(data.holidays.includes(formatDate(d)))return '特殊假日';
       return '平日';
     }
-    function getShiftDefs(d){
-      return isHolidayMode(d)
-        ? [['早','12:00–16:00'],['中','16:00–20:00'],['晚','20:00–24:00']]
-        : [['早','14:00–18:00'],['晚','18:00–22:00']];
+    // Data-driven shift rules: use a published Google Sheet page for baseline
+    // weekday/weekend shifts and date-range overrides. Unconfigured sites use
+    // the historic basic schedule, without silently enabling a special C shift.
+    const BUILTIN_RULES = [
+      {scope:'平日',start:'',end:'',code:'早',begin:840,finish:1080,order:10},
+      {scope:'平日',start:'',end:'',code:'晚',begin:1080,finish:1320,order:30},
+      {scope:'假日',start:'',end:'',code:'早',begin:720,finish:960,order:10},
+      {scope:'假日',start:'',end:'',code:'中',begin:960,finish:1200,order:20},
+      {scope:'假日',start:'',end:'',code:'晚',begin:1200,finish:1440,order:30}
+    ];
+    function padClock(minutes){return `${pad(Math.floor(minutes/60))}:${pad(minutes%60)}`;}
+    function formatShiftTime(rule){
+      if(rule.finish<=1440)return `${padClock(rule.begin)}–${padClock(rule.finish)}`;
+      return `${padClock(rule.begin)}–翌日 ${padClock(rule.finish-1440)}（${padClock(rule.finish)}）`;
+    }
+    function getShiftRuleEntries(d){
+      if(isClosed(d))return [];
+      const day=formatDate(d), holiday=isHolidayMode(d), base=holiday?'假日':'平日';
+      const source=shiftRules===null?BUILTIN_RULES:shiftRules;
+      const applicable=source.filter(rule=>rule.scope===base||rule.scope==='每日'||rule.scope==='指定日期'&&day>=rule.start&&day<=rule.end);
+      const byCode=new Map();
+      // Date-specific rules override same-code baseline; different codes are additive.
+      for(const rule of applicable.filter(r=>r.scope!=='指定日期'))byCode.set(rule.code,rule);
+      for(const rule of applicable.filter(r=>r.scope==='指定日期'))byCode.set(rule.code,rule);
+      return [...byCode.values()].sort((a,b)=>a.order-b.order||a.begin-b.begin||a.code.localeCompare(b.code,'zh-Hant'));
+    }
+    function getShiftDefs(d){return getShiftRuleEntries(d).map(rule=>[rule.code,formatShiftTime(rule)]);}
+    function shiftRank(date,code){const arr=getShiftRuleEntries(parseDate(date));const rank=arr.findIndex(x=>x.code===code);return rank<0?999:rank;}
+    function parseShiftRulesCsv(raw){
+      const rows=parseCsv(raw);
+      if(!rows.length)throw Error('班別規則分頁為空');
+      const headers=rows[0].map(x=>String(x||'').replace(/[\s\uFEFF\u00a0]/g,'').toLowerCase());
+      const find=names=>headers.findIndex(h=>names.includes(h));
+      const positions={scope:find(['適用範圍','適用類型','類型','scope']),start:find(['開始日期','起始日期','start']),end:find(['結束日期','截止日期','end']),code:find(['班別','班次','代碼','shift']),begin:find(['開始時間','上班時間','starttime']),finish:find(['結束時間','下班時間','endtime']),order:find(['排序','順序','order'])};
+      if(['scope','code','begin','finish'].some(k=>positions[k]<0))throw Error('班別規則須含「適用範圍、班別、開始時間、結束時間」；實際表頭：'+rows[0].join('、'));
+      const parseTime=(v,row)=>{
+        const match=/^(\d{1,2}):(\d{2})$/.exec(String(v||'').trim());
+        if(!match)throw Error(`班別規則第 ${row} 行時間需用 HH:MM（如 22:00、25:00）`);
+        const hh=+match[1],mm=+match[2];
+        if(hh>47||mm>59)throw Error(`班別規則第 ${row} 行時間超出範圍`);
+        return hh*60+mm;
+      };
+      const parsed=[];const unique=new Set();
+      for(let i=1;i<rows.length;i++){
+        const r=rows[i],get=k=>positions[k]<0?'':String(r[positions[k]]||'').trim();
+        if(!r.some(v=>String(v||'').trim()))continue;
+        const scope=get('scope'),code=get('code'),startRaw=get('start'),endRaw=get('end');
+        if(!['平日','假日','每日','指定日期'].includes(scope))throw Error(`班別規則第 ${i+1} 行適用範圍只能填平日、假日、每日、指定日期`);
+        if(!code||code.length>16||/[+＋,]/.test(code))throw Error(`班別規則第 ${i+1} 行班別代碼不可空白或含 +、逗號`);
+        const start=scope==='指定日期'?normalizeEventDate(startRaw):'';
+        const end=scope==='指定日期'?normalizeEventDate(endRaw||startRaw):'';
+        if(scope==='指定日期'&&(!start||!end||end<start))throw Error(`班別規則第 ${i+1} 行需填正確的起訖日期`);
+        const begin=parseTime(get('begin'),i+1),finish=parseTime(get('finish'),i+1);
+        if(finish<=begin)throw Error(`班別規則第 ${i+1} 行結束時間必須晚於開始時間；跨日用 25:00 等格式`);
+        const orderText=get('order'),order=orderText?Number(orderText):begin;
+        if(!Number.isFinite(order))throw Error(`班別規則第 ${i+1} 行排序需為數字`);
+        const key=[scope,start,end,code].join('|');
+        if(unique.has(key))throw Error(`班別規則第 ${i+1} 行有重複定義：${code}`);
+        unique.add(key);parsed.push({scope,start,end,code,begin,finish,order});
+      }
+      if(!parsed.length)throw Error('班別規則沒有有效資料');
+      return parsed;
+    }
+    async function syncShiftRules(){
+      if(shiftRulesPromise)return shiftRulesPromise;
+      shiftRulesPromise=(async()=>{
+        const response=await fetch('/api/shifts',{cache:'no-store'});
+        if(response.status===204){shiftRules=null;shiftRulesError='';return;}
+        if(!response.ok)throw Error(`HTTP ${response.status}：${(await response.text()).slice(0,200)}`);
+        shiftRules=parseShiftRulesCsv(await response.text());
+        shiftRulesError='';
+        render();
+      })().catch(err=>{shiftRulesError=String(err.message||err);throw err;}).finally(()=>{shiftRulesPromise=null;});
+      return shiftRulesPromise;
     }
     function getShifts(dateStr){ return data.shifts.filter(x => x.date === dateStr); }
     function dateName(dateStr){ const d = parseDate(dateStr); return `${d.getMonth()+1}月${d.getDate()}日（週${weekdays[d.getDay()]}）`; }
@@ -882,7 +955,7 @@
       const detail = document.getElementById('maidDetail');
       const rows = data.shifts
         .filter(x => x.maid === selectedMaid && parseDate(x.date).getFullYear()===year && parseDate(x.date).getMonth()===month)
-        .sort((a,b) => a.date.localeCompare(b.date) || ['早','中','晚'].indexOf(a.shift)-['早','中','晚'].indexOf(b.shift));
+        .sort((a,b) => a.date.localeCompare(b.date) || shiftRank(a.date,a.shift)-shiftRank(b.date,b.shift));
       const grouped = new Map();
       for(const rec of rows){
         if(!grouped.has(rec.date))grouped.set(rec.date,[]);
@@ -891,7 +964,7 @@
       detail.innerHTML = rows.length
         ? [...grouped].map(([date,shiftNames]) => {
             const defs = getShiftDefs(parseDate(date));
-            const unique = [...new Set(shiftNames)].sort((a,b)=>['早','中','晚'].indexOf(a)-['早','中','晚'].indexOf(b));
+            const unique = [...new Set(shiftNames)].sort((a,b)=>shiftRank(date,a)-shiftRank(date,b));
             const times = unique.map(n=>defs.find(y=>y[0]===n)?.[1] || '請確認時段');
             return `<div class="personday"><strong>${dateName(date)}</strong><div class="inline-actions"><span class="chip">${unique.join('+')}班 · ${times.join('、')}</span><button class="small" onclick="closeAllModals();setTab('calendar');chooseDate('${date}')">查看</button></div></div>`;
           }).join('')
@@ -938,6 +1011,8 @@
       if(loadedMonth!==key){ data={maids:[],shifts:[],holidays:[]}; render(); }
       showStatus(`正在讀取 ${key} 班表…`,'info');
       try{
+        await syncShiftRules();
+        if(seq!==syncSequence)return;
         const response=await fetch('/api/sheet?month='+encodeURIComponent(key),{cache:'no-store'});
         if(seq!==syncSequence)return;
         if(response.status===404){
@@ -1075,7 +1150,7 @@
         if(shift){
           if(!date||!maid)throw Error(`第 ${i+1} 行排班缺少日期或女僕`);
           const parts=shift.replace(/\s/g,'').split(/[+＋]/);
-          if(parts.some(x=>!['早','中','晚'].includes(x))||!parts.length||new Set(parts).size!==parts.length)throw Error(`第 ${i+1} 行班別格式錯誤：可填早、晚、早+晚（假日另可填中、早+中、中+晚、早+中+晚）`);
+          if(parts.some(x=>!x)||!parts.length||new Set(parts).size!==parts.length)throw Error(`第 ${i+1} 行班別格式錯誤，請用 + 連接不同班別`);
           if(isClosed(parseDate(date)))throw Error(`第 ${i+1} 行週三禁止排班`);
           for(const part of parts){
             const key=[date,maid,part].join('|');
@@ -1090,7 +1165,7 @@
       }
       for(const rec of output.shifts){
         const d=parseDate(rec.date),holiday=isWeekend(d)||!!officialHolidayName(d)||output.holidays.includes(rec.date);
-        if(rec.shift==='中'&&!holiday)throw Error(`${rec.date} 為平日，不能安排中班`);
+        if(!getShiftDefs(d).some(def=>def[0]===rec.shift))throw Error(`${rec.date} 的 ${rec.shift} 班沒有適用規則，請檢查班別規則分頁`);
       }
       return output;
     }
