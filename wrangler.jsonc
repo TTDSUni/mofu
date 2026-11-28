@@ -5,7 +5,8 @@
   "compatibility_date": "2026-10-23",
   "vars": {
     "INDEX_GID": "471391721",
-    "EVENT_GID": "939309043"
+    "EVENT_GID": "939309043",
+    "SHIFT_GID": "855348949"
   },
   "assets": {
     "directory": "./public",
