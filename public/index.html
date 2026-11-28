@@ -661,6 +661,7 @@
     let shiftRules = null;
     let shiftRulesPromise = null;
     let shiftRulesError = "";
+    let ruleWarnings = [];
 
     function formatDate(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
     function parseDate(s){ return new Date(s + 'T12:00:00'); }
@@ -730,7 +731,16 @@
       for(const rule of applicable.filter(r=>r.scope==='指定日期'))byCode.set(rule.code,rule);
       return [...byCode.values()].sort((a,b)=>a.order-b.order||a.begin-b.begin||a.code.localeCompare(b.code,'zh-Hant'));
     }
-    function getShiftDefs(d){return getShiftRuleEntries(d).map(rule=>[rule.code,formatShiftTime(rule)]);}
+    function getShiftDefs(d){
+      const defs=getShiftRuleEntries(d).map(rule=>[rule.code,formatShiftTime(rule)]);
+      const day=formatDate(d);
+      // An unpublished or mistyped rule must never hide the rest of a month's roster.
+      // Show the actual shift label, but do not invent an unconfigured time.
+      if(!isClosed(d))for(const record of data.shifts){
+        if(record.date===day&&!defs.some(([code])=>code===record.shift))defs.push([record.shift,'時間待確認']);
+      }
+      return defs;
+    }
     function shiftRank(date,code){const arr=getShiftRuleEntries(parseDate(date));const rank=arr.findIndex(x=>x.code===code);return rank<0?999:rank;}
     function parseShiftRulesCsv(raw){
       const rows=parseCsv(raw);
@@ -767,10 +777,10 @@
       if(!parsed.length)throw Error('班別規則沒有有效資料');
       return parsed;
     }
-    async function syncShiftRules(){
+    async function syncShiftRules(force=false){
       if(shiftRulesPromise)return shiftRulesPromise;
       shiftRulesPromise=(async()=>{
-        const response=await fetch('/api/shifts',{cache:'no-store'});
+        const response=await fetch('/api/shifts?fresh='+Date.now(),{cache:'no-store'});
         if(response.status===204){shiftRules=null;shiftRulesError='';return;}
         if(!response.ok)throw Error(`HTTP ${response.status}：${(await response.text()).slice(0,200)}`);
         shiftRules=parseShiftRulesCsv(await response.text());
@@ -1011,7 +1021,8 @@
       if(loadedMonth!==key){ data={maids:[],shifts:[],holidays:[]}; render(); }
       showStatus(`正在讀取 ${key} 班表…`,'info');
       try{
-        await syncShiftRules();
+        // If rules briefly fail, keep the previous valid snapshot instead of losing schedules.
+        try{await syncShiftRules();}catch(err){console.warn('班別規則暫時無法同步：',err);}
         if(seq!==syncSequence)return;
         const response=await fetch('/api/sheet?month='+encodeURIComponent(key),{cache:'no-store'});
         if(seq!==syncSequence)return;
@@ -1030,13 +1041,21 @@
         if(/<html|<!doctype/i.test(txt.slice(0,200))) throw Error('收到 HTML，而不是 CSV。請確認分頁已發布');
         const imported=parseCsvData(txt);
         if(seq!==syncSequence)return;
+        let missing=findMissingRules(imported);
+        if(missing.length){
+          // New shift rules may propagate later than the monthly roster.
+          try{await syncShiftRules(true);}catch(err){console.warn('班別規則重試失敗：',err);}
+          if(seq!==syncSequence)return;
+          missing=findMissingRules(imported);
+        }
         // Prevent rows accidentally placed in the wrong monthly tab from being displayed.
         // Only show the selected month even if a legacy sheet includes several months.
         imported.shifts=imported.shifts.filter(x=>x.date.startsWith(key));
         imported.holidays=imported.holidays.filter(x=>x.startsWith(key));
         imported.maids=[...new Set(imported.shifts.map(x=>x.maid))];
-        data=imported;loadedMonth=key;lastSynced=new Date();sheetSyncError='';render();
-        showStatus(`${key} 班表已同步 · ${data.maids.length} 位女僕 / ${data.shifts.length} 個班次 · ${lastSynced.toLocaleTimeString('zh-TW')}`,'ok');
+        data=imported;loadedMonth=key;lastSynced=new Date();sheetSyncError='';ruleWarnings=missing;render();
+        const baseMsg=`${key} 班表已同步 · ${data.maids.length} 位女僕 / ${data.shifts.length} 個班次 · ${lastSynced.toLocaleTimeString('zh-TW')}`;
+        showStatus(missing.length?baseMsg+'；未設定班次規則：'+missing.join('、')+'（出勤照常顯示，時間待確認）':baseMsg,missing.length?'warn':'ok');
       }catch(err){
         if(seq!==syncSequence)return;
         sheetSyncError=err.message;
@@ -1163,11 +1182,20 @@
       for(const [date,flag] of holidayFlags){
         if(flag==='是'&&![0,3,6].includes(parseDate(date).getDay()))output.holidays.push(date);
       }
-      for(const rec of output.shifts){
-        const d=parseDate(rec.date),holiday=isWeekend(d)||!!officialHolidayName(d)||output.holidays.includes(rec.date);
-        if(!getShiftDefs(d).some(def=>def[0]===rec.shift))throw Error(`${rec.date} 的 ${rec.shift} 班沒有適用規則，請檢查班別規則分頁`);
-      }
       return output;
+    }
+    function findMissingRules(roster){
+      const missing=new Set();
+      for(const rec of roster.shifts){
+        const d=parseDate(rec.date);
+        if(isClosed(d))continue;
+        const holiday=isWeekend(d)||!!officialHolidayName(d)||roster.holidays.includes(rec.date);
+        const base=holiday?'假日':'平日';
+        const source=shiftRules===null?BUILTIN_RULES:shiftRules;
+        const matching=source.filter(r=>r.scope===base||r.scope==='每日'||r.scope==='指定日期'&&rec.date>=r.start&&rec.date<=r.end);
+        if(!matching.some(r=>r.code===rec.shift))missing.add(`${rec.date} ${rec.shift}`);
+      }
+      return [...missing];
     }
     // 每隔五分鐘重新讀取一次；頁面重新獲得焦點時也會讀取。
     window.addEventListener('focus',()=>{syncSheet();syncEvents();});
