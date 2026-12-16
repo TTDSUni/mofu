@@ -1,10 +1,26 @@
-// MOFU schedule read-only proxy: month -> published Google Sheet tab (gid).
-// Admins maintain the monthly index in Google Sheets; no login or write API is exposed.
-// MOFU schedule read-only proxy: month -> published Google Sheet tab (gid).
-// Admins maintain the monthly index in Google Sheets; no login or write API is exposed.
-const PUBLISHED_ID = '2PACX-1vTQ_60RGTZ6lUOkukmHeH7vHopLRljD-iFoZHVW-9TlqEydrfaR3Q1De5psmdfMqm_f17OpXl1MaHXC';
+const DEFAULT_PUBLISHED_ID = '2PACX-1vTQ_60RGTZ6lUOkukmHeH7vHopLRljD-iFoZHVW-9TlqEydrfaR3Q1De5psmdfMqm_f17OpXl1MaHXC';
 const OLD_GID = '1214441936';
-const csvUrl = gid => `https://docs.google.com/spreadsheets/d/e/${PUBLISHED_ID}/pub?gid=${gid}&single=true&output=csv`;
+
+const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+};
+
+function withSecurityHeaders(res) {
+  const next = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    next.headers.set(k, v);
+  }
+  return next;
+}
+
+const csvUrl = (pubId, gid) =>
+  `https://docs.google.com/spreadsheets/d/e/${pubId}/pub?gid=${gid}&single=true&output=csv`;
 const textHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' };
 const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 
@@ -40,9 +56,9 @@ function csvRows(src) {
   return rows;
 }
 
-async function readCsv(gid, bypassCache = false) {
+async function readCsv(pubId, gid, bypassCache = false) {
   if (!/^\d{1,15}$/.test(gid)) throw Error('分頁 gid 不合法');
-  const res = await fetch(csvUrl(gid), {
+  const res = await fetch(csvUrl(pubId, gid), {
     headers: { Accept: 'text/csv,text/plain;q=0.9,*/*;q=0.5' },
     redirect: 'follow',
     cf: bypassCache
@@ -57,10 +73,10 @@ async function readCsv(gid, bypassCache = false) {
   return body;
 }
 
-async function monthMap(env, bypassCache = false) {
+async function monthMap(env, pubId, bypassCache = false) {
   const indexGid = String(env.INDEX_GID || '').trim();
   if (!indexGid) return { mode: 'legacy', months: {}, hint: '尚未設定 INDEX_GID；暫用原始分頁作為過渡' };
-  const raw = await readCsv(indexGid, bypassCache);
+  const raw = await readCsv(pubId, indexGid, bypassCache);
   const rows = csvRows(raw);
   if (!rows.length) throw Error('月份索引是空的');
   const heads = rows[0].map(x => x.toLowerCase().replace(/[\s\uFEFF]/g, ''));
@@ -85,72 +101,75 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const bypassCache = url.searchParams.has('fresh');
+    const pubId = String(env.PUBLISHED_ID || DEFAULT_PUBLISHED_ID).trim();
+    const cacheHeader = bypassCache ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300';
 
     if (url.pathname === '/api/shifts') {
-      if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: textHeaders });
+      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
       const gid = String(env.SHIFT_GID || '').trim();
-      if (!gid) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
       try {
-        const csv = await readCsv(gid, bypassCache);
-        return new Response(request.method === 'HEAD' ? null : csv, {
-          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'public, max-age=30' }
-        });
+        const csv = await readCsv(pubId, gid, bypassCache);
+        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
+          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
+        }));
       } catch (err) {
-        return new Response('班別規則讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders });
+        return withSecurityHeaders(new Response('班別規則讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
       }
     }
 
     if (url.pathname === '/api/events') {
-      if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: textHeaders });
+      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
       const gid = String(env.EVENT_GID || '').trim();
-      if (!gid) return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
       try {
-        const csv = await readCsv(gid, bypassCache);
-        return new Response(request.method === 'HEAD' ? null : csv, {
-          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'public, max-age=30' }
-        });
+        const csv = await readCsv(pubId, gid, bypassCache);
+        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
+          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
+        }));
       } catch (err) {
-        return new Response('活動資料讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders });
+        return withSecurityHeaders(new Response('活動資料讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
       }
     }
 
     if (url.pathname === '/api/sheet' || url.pathname === '/api/months') {
-      if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: textHeaders });
+      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
       try {
-        const map = await monthMap(env, bypassCache);
+        const map = await monthMap(env, pubId, bypassCache);
         if (url.pathname === '/api/months') {
-          return new Response(
+          return withSecurityHeaders(new Response(
             request.method === 'HEAD' ? null : JSON.stringify({ mode: map.mode, months: Object.keys(map.months).sort(), hint: map.hint || null }),
             { headers: jsonHeaders }
-          );
+          ));
         }
         const month = url.searchParams.get('month');
         if (month && !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) {
-          return new Response('month must be YYYY-MM', { status: 400, headers: textHeaders });
+          return withSecurityHeaders(new Response('month must be YYYY-MM', { status: 400, headers: textHeaders }));
         }
         const currentMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
         const targetMonth = month || currentMonth;
         const gid = map.mode === 'legacy' ? OLD_GID : map.months[targetMonth];
         if (!gid) {
-          return new Response(
+          return withSecurityHeaders(new Response(
             JSON.stringify({ code: 'MONTH_NOT_FOUND', month: targetMonth, message: '此月份尚未加入月份索引' }),
             { status: 404, headers: jsonHeaders }
-          );
+          ));
         }
-        const csv = await readCsv(gid, bypassCache);
-        return new Response(request.method === 'HEAD' ? null : csv, {
+        const csv = await readCsv(pubId, gid, bypassCache);
+        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
           status: 200,
           headers: {
             'Content-Type': 'text/csv; charset=utf-8',
-            'Cache-Control': 'public, max-age=30',
+            'Cache-Control': cacheHeader,
             'X-Sheet-Month': map.mode === 'legacy' ? 'legacy' : targetMonth
           }
-        });
+        }));
       } catch (err) {
-        return new Response('讀取 Google Sheet 失敗：' + String(err.message || err), { status: 502, headers: textHeaders });
+        return withSecurityHeaders(new Response('讀取 Google Sheet 失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    return withSecurityHeaders(assetRes);
   }
 };
