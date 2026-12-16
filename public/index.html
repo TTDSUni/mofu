@@ -930,7 +930,7 @@
       if (shiftRulesPromise) return shiftRulesPromise;
       const endpoint = force ? '/api/shifts?fresh=' + Date.now() : '/api/shifts';
       shiftRulesPromise = (async () => {
-        const response = await fetch(endpoint, { cache: 'no-store' });
+        const response = await fetch(endpoint, { cache: force ? 'no-store' : 'default' });
         if (response.status === 204) { shiftRules = null; renderShiftRuleNote(); return; }
         if (!response.ok) throw Error(`HTTP ${response.status}：${(await response.text()).slice(0, 200)}`);
         shiftRules = parseShiftRulesCsv(await response.text());
@@ -1061,7 +1061,7 @@
       const id = ++eventRequestCounter;
       updateEventStatus('正在同步活動…');
       try {
-        const res = await fetch(force ? '/api/events?fresh=' + Date.now() : '/api/events', { cache: 'no-store' });
+        const res = await fetch(force ? '/api/events?fresh=' + Date.now() : '/api/events', { cache: force ? 'no-store' : 'default' });
         if (id !== eventRequestCounter) return;
         if (res.status === 204) {
           events = [];
@@ -1233,16 +1233,22 @@
       const pub = document.getElementById('publicSyncState');
       const trouble = document.getElementById('syncTroubleshoot');
       const detail = document.getElementById('syncErrorDetail');
-      if (pub) pub.textContent = type === 'ok' ? '✓ ' + message : type === 'warn' ? '⚠ 班表同步異常' : type === 'info' ? '↻ ' + message : '';
-      if (trouble) trouble.hidden = type !== 'warn';
-      if (detail && type === 'warn') detail.textContent = message.replace(/^無法同步：/, '');
+      if (pub) {
+        pub.textContent =
+          type === 'ok' ? '✓ ' + message :
+          type === 'warn' ? '⚠ ' + message :
+          type === 'error' ? '⚠ 班表同步異常' :
+          type === 'info' ? '↻ ' + message : '';
+      }
+      if (trouble) trouble.hidden = type !== 'error';
+      if (detail && type === 'error') detail.textContent = message.replace(/^無法同步：/, '');
     }
 
     async function syncSheet(force = false) {
       const key = `${year}-${pad(month + 1)}`;
       const seq = ++syncSequence;
       if (location.protocol === 'file:') {
-        showStatus('本機檔案不能連線：請在 Cloudflare Workers 上測試 /api/sheet?month=' + key, 'warn');
+        showStatus('本機檔案不能連線：請在 Cloudflare Workers 上測試 /api/sheet?month=' + key, 'error');
         return;
       }
       if (loadedMonth !== key) {
@@ -1255,7 +1261,7 @@
         try { await syncShiftRules(force); } catch (err) { console.warn('班別規則暫時無法同步：', err); }
         if (seq !== syncSequence) return;
         const url = '/api/sheet?month=' + encodeURIComponent(key) + (force ? '&fresh=' + Date.now() : '');
-        const response = await fetch(url, { cache: 'no-store' });
+        const response = await fetch(url, { cache: force ? 'no-store' : 'default' });
         if (seq !== syncSequence) return;
         if (response.status === 404) {
           data = { maids: [], shifts: [], holidays: [] };
@@ -1290,7 +1296,7 @@
         isLoadingSheet = false;
         if (loadedMonth !== key) data = { maids: [], shifts: [], holidays: [] };
         render();
-        showStatus('無法同步：' + key + ' ' + err.message, 'warn');
+        showStatus('無法同步：' + key + ' ' + err.message, 'error');
       }
     }
 
