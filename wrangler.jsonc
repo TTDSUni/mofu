@@ -6,7 +6,8 @@
   "vars": {
     "INDEX_GID": "471391721",
     "EVENT_GID": "939309043",
-    "SHIFT_GID": "855348949"
+    "SHIFT_GID": "855348949",
+    "MAID_GID": "75132345"
   },
   "assets": {
     "directory": "./public",
