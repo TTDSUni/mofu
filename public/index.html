@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="version" content="1.0.2">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <style>
     :root{
@@ -638,7 +639,7 @@
     </dialog>
 
     <div class="footer">
-      Made with ♡ for MOFU｜Google Sheet 線上出勤查詢｜班表請以店家公告為準
+      Made with ♡ for MOFU｜v1.0.2｜Google Sheet 線上出勤查詢｜班表請以店家公告為準
       <div id="publicSyncState" aria-live="polite" style="margin:12px auto 0;max-width:750px;font-size:13px;line-height:1.6"></div>
       <div id="syncTroubleshoot" hidden style="margin:10px auto 0;max-width:750px;padding:13px;border:1px solid #dcb9ab;border-radius:12px;background:#fff8f2;text-align:left;line-height:1.6;font-size:13px">
         <strong>班表同步失敗</strong>
@@ -650,6 +651,7 @@
   </main>
 
   <script>
+    const APP_VERSION = '1.0.2';
     const FAV_KEY = 'mofu-fav-maids-v1';
     const weekdays = ['日','一','二','三','四','五','六'];
     const pad = n => String(n).padStart(2, '0');
