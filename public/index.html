@@ -3,21 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="version" content="1.0.2">
+  <meta name="version" content="2.0.0">
+  <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、活動日曆、行事曆匯出與本月班表賓果。">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
+  <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數與一鍵加入手機行事曆。">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <style>
     :root{
       --bg:#dfd8cf;
       --paper:#f8f3eb;
       --paper-2:#fcf8f1;
+      --surface:#fffdf9;
+      --surface-soft:rgba(255,255,255,.58);
+      --surface-day:rgba(255,255,255,.78);
+      --surface-closed:#f5efea;
       --ink:#6e4d41;
       --ink-soft:#8f6d61;
       --line:#b78f82;
       --line-light:#d4beb5;
+      --border-soft:#e6d6cb;
+      --pill-bg:#f3ebe5;
+      --tag-bg:#f3e0d5;
+      --tag-alt:#efe6dd;
+      --tag-neutral-bg:#eee9e4;
+      --tag-neutral-ink:#8d827d;
+      --chip-bg:#fbf1ea;
+      --chip-border:#eedfd5;
+      --note-bg:#f8f1ea;
       --shadow:0 16px 40px rgba(107,78,67,.12);
       --fav-bg:#fae3ec;
       --fav-border:#d48da8;
       --fav-ink:#8c4260;
+      --bingo-hit-bg:#fce8f0;
+      --bingo-line-bg:#f6d4e3;
+      --bingo-line-border:#c96d92;
+    }
+    :root[data-theme="dark"]{
+      --bg:#191412;
+      --paper:#231c19;
+      --paper-2:#2b221e;
+      --surface:#342925;
+      --surface-soft:rgba(48,38,34,.82);
+      --surface-day:rgba(56,45,40,.85);
+      --surface-closed:#29211e;
+      --ink:#f1e4dc;
+      --ink-soft:#c5afa4;
+      --line:#b78f82;
+      --line-light:#5c473f;
+      --border-soft:#4a3a33;
+      --pill-bg:#3c302b;
+      --tag-bg:#4a3730;
+      --tag-alt:#41332d;
+      --tag-neutral-bg:#382d29;
+      --tag-neutral-ink:#b7a298;
+      --chip-bg:#3f312b;
+      --chip-border:#58453d;
+      --note-bg:#2f2521;
+      --shadow:0 16px 40px rgba(0,0,0,.45);
+      --fav-bg:#4e2c3a;
+      --fav-border:#c27896;
+      --fav-ink:#ffd6e6;
+      --bingo-hit-bg:#4a2d39;
+      --bingo-line-bg:#633548;
+      --bingo-line-border:#df8caf;
     }
     *{box-sizing:border-box}
     html,body{margin:0;padding:0}
@@ -27,6 +76,7 @@
       color:var(--ink);
       min-height:100vh;
       line-height:1.55;
+      transition:background .2s ease,color .2s ease;
     }
     .page{
       max-width:1200px;
@@ -43,7 +93,7 @@
       content:"";
       position:absolute;
       inset:16px;
-      border:2px solid rgba(183,143,130,.45);
+      border:2px solid rgba(183,143,130,.35);
       border-radius:14px;
       pointer-events:none;
     }
@@ -52,13 +102,24 @@
       color:var(--line);
       font-size:30px;
       line-height:1;
-      opacity:.95;
+      opacity:.9;
       pointer-events:none;
     }
     .corner.tl{left:20px;top:18px}
     .corner.tr{right:20px;top:18px}
     .corner.bl{left:20px;bottom:18px}
     .corner.br{right:20px;bottom:18px}
+
+    .theme-toggle{
+      position:absolute;
+      top:22px;
+      right:62px;
+      z-index:2;
+      padding:6px 11px;
+      font-size:12px;
+      border-radius:999px;
+      background:var(--surface);
+    }
 
     .top-ribbon{
       display:flex;
@@ -78,16 +139,16 @@
     }
     .brand-wrap{
       text-align:center;
-      padding:4px 10px 22px;
+      padding:4px 10px 18px;
       position:relative;
     }
     .brand-box{
       display:inline-block;
       position:relative;
-      padding:28px 36px 22px;
-      border:2px solid rgba(183,143,130,.65);
+      padding:26px 36px 20px;
+      border:2px solid rgba(183,143,130,.6);
       border-radius:40px;
-      background:rgba(255,255,255,.24);
+      background:var(--surface-soft);
       min-width:min(90%,540px);
     }
     .brand-box:before{
@@ -109,20 +170,19 @@
     }
     .logo{
       font-family:Georgia, "Times New Roman", serif;
-      font-size:70px;
+      font-size:66px;
       font-weight:700;
       line-height:1;
       letter-spacing:.03em;
-      color:#8e6b5d;
-      text-shadow:0 1px 0 #fff;
+      color:var(--ink);
     }
-    .logo .o{color:#b89486}
+    .logo .o{color:var(--line)}
     .sublogo{
       font-family:Georgia, serif;
       font-style:italic;
-      font-size:26px;
+      font-size:24px;
       margin-top:6px;
-      color:#704d40;
+      color:var(--ink-soft);
     }
     .tagline{
       font-size:14px;
@@ -132,26 +192,26 @@
     }
 
     .menu-ribbon{
-      margin:18px auto 22px;
-      width:min(100%,460px);
+      margin:14px auto 18px;
+      width:min(100%,440px);
       text-align:center;
       position:relative;
-      padding:14px 26px;
-      border:2px solid rgba(183,143,130,.75);
+      padding:12px 26px;
+      border:2px solid rgba(183,143,130,.7);
       border-radius:999px;
-      background:linear-gradient(180deg,#fffaf5,#f1e7dd);
-      box-shadow:0 8px 20px rgba(122,90,79,.10);
-      font-size:38px;
+      background:var(--surface);
+      box-shadow:0 8px 20px rgba(122,90,79,.08);
+      font-size:34px;
       font-weight:900;
       letter-spacing:.12em;
-      color:#8c685a;
+      color:var(--ink);
     }
     .menu-ribbon:before,.menu-ribbon:after{
       content:"🐾";
       position:absolute;
       top:50%;
       transform:translateY(-50%);
-      font-size:24px;
+      font-size:22px;
       opacity:.75;
     }
     .menu-ribbon:before{left:18px}
@@ -160,9 +220,9 @@
     .welcome-note{
       text-align:center;
       color:var(--ink-soft);
-      margin:0 auto 22px;
+      margin:0 auto 18px;
       max-width:760px;
-      font-size:15px;
+      font-size:14px;
     }
 
     .toolbar{
@@ -170,19 +230,33 @@
       flex-wrap:wrap;
       align-items:center;
       justify-content:space-between;
-      gap:14px;
-      margin-bottom:16px;
+      gap:12px;
+      margin-bottom:14px;
     }
-    .tabs,.month-ctrl,.inline-actions{
+    .tabs,.month-ctrl,.inline-actions,.filter-bar{
       display:flex;
       gap:8px;
       flex-wrap:wrap;
       align-items:center;
     }
-    button{
+    .sync-meta{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-bottom:14px;
+      padding:8px 14px;
+      border-radius:12px;
+      background:var(--note-bg);
+      border:1px solid var(--border-soft);
+      font-size:12px;
+      color:var(--ink-soft);
+    }
+    button,.btn-link{
       font:inherit;
       border:1.5px solid var(--line-light);
-      background:#fffdf9;
+      background:var(--surface);
       color:var(--ink);
       padding:10px 14px;
       border-radius:12px;
@@ -190,9 +264,15 @@
       transition:.18s ease;
       box-shadow:0 4px 10px rgba(102,74,64,.05);
       -webkit-tap-highlight-color:transparent;
+      text-decoration:none;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:5px;
     }
-    button:hover{transform:translateY(-1px);border-color:var(--line)}
-    button:focus-visible{outline:3px solid #956b60;outline-offset:2px}
+    button:hover,.btn-link:hover{transform:translateY(-1px);border-color:var(--line)}
+    button:focus-visible,.btn-link:focus-visible{outline:3px solid #956b60;outline-offset:2px}
+    button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     .active{
       background:linear-gradient(180deg,#af8a7b,#9b7567);
       color:#fff;
@@ -207,32 +287,107 @@
     .small{font-size:12px;padding:7px 10px;border-radius:10px}
 
     .card{
-      background:rgba(255,255,255,.55);
-      border:1.5px solid #e6d6cb;
+      background:var(--surface-soft);
+      border:1.5px solid var(--border-soft);
       border-radius:20px;
       padding:18px;
       box-shadow:0 10px 24px rgba(110,77,65,.06);
       position:relative;
     }
+    .card + .card{margin-top:16px}
     .card-title{
       display:flex;
       align-items:center;
       justify-content:space-between;
       gap:12px;
-      margin-bottom:14px;
+      margin-bottom:12px;
       flex-wrap:wrap;
     }
-    .card-title h2{margin:0;font-size:20px}
-    .card-title-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .card-title h2{margin:0;font-size:19px}
     .muted{color:var(--ink-soft)}
     .hint{font-size:13px}
 
+    /* 推活倒數 & 今日明日快捷 */
+    .countdown-banner{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:10px;
+      padding:12px 16px;
+      margin-bottom:14px;
+      border-radius:16px;
+      background:var(--fav-bg);
+      border:1.5px solid var(--fav-border);
+      color:var(--fav-ink);
+      font-size:14px;
+    }
+    .countdown-banner strong{font-size:15px}
+    .quick-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+      margin-bottom:16px;
+    }
+    .quick-card{
+      text-align:left;
+      width:100%;
+      padding:14px 16px;
+      border-radius:16px;
+      border:1.5px solid var(--border-soft);
+      background:var(--surface);
+      display:flex;
+      flex-direction:column;
+      align-items:stretch;
+      gap:8px;
+    }
+    .quick-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      border-bottom:1px dashed var(--border-soft);
+      padding-bottom:6px;
+    }
+    .quick-head strong{font-size:15px}
+    .quick-shift-line{
+      display:flex;
+      align-items:baseline;
+      gap:8px;
+      font-size:13px;
+      flex-wrap:wrap;
+    }
+    .quick-shift-code{
+      font-weight:800;
+      color:var(--ink-soft);
+      min-width:44px;
+    }
+
+    /* 本月活動快覽列 */
+    .month-events-strip{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-bottom:14px;
+    }
+    .event-pill-btn{
+      font-size:12px;
+      padding:6px 11px;
+      border-radius:999px;
+      background:var(--ev-bg, var(--chip-bg));
+      border:1.5px solid var(--ev-border, var(--line-light));
+      color:#5e3e34;
+      font-weight:700;
+      box-shadow:none;
+    }
+
+    .filter-bar{margin-bottom:12px}
     .calendar-scroll{
       width:100%;
       overflow-x:auto;
       overscroll-behavior-inline:contain;
       -webkit-overflow-scrolling:touch;
-      scrollbar-color:#cbb2a4 #f6ece4;
+      scrollbar-color:#cbb2a4 transparent;
       padding-bottom:8px;
     }
     .week-head,.calendar{
@@ -249,28 +404,30 @@
     }
     .day{
       min-height:118px;
-      border:1.5px solid #eaded5;
+      border:1.5px solid var(--border-soft);
       border-radius:16px;
-      background:rgba(255,255,255,.76);
+      background:var(--surface-day);
       padding:9px;
       text-align:left;
       display:flex;
       flex-direction:column;
+      align-items:stretch;
+      justify-content:flex-start;
       gap:7px;
       transition:.18s ease;
     }
-    .day:hover{border-color:var(--line);background:#fff}
+    .day:hover{border-color:var(--line);background:var(--surface)}
     .day.out{opacity:.45}
-    .day.closed{background:#f5efea}
-    .day.selected{outline:2px solid #a68273;outline-offset:-2px;background:#fff}
+    .day.closed{background:var(--surface-closed)}
+    .day.selected{outline:2px solid var(--line);outline-offset:-2px;background:var(--surface)}
     .daynum{font-weight:800;font-size:14px}
     .date-pill{
       display:inline-flex;
       align-items:center;
       gap:6px;
-      background:#f3ebe5;
-      color:#84685d;
-      padding:4px 9px;
+      background:var(--pill-bg);
+      color:var(--ink-soft);
+      padding:3px 8px;
       border-radius:999px;
       font-size:11px;
       width:max-content;
@@ -280,57 +437,58 @@
       display:inline-block;
       padding:4px 7px;
       border-radius:999px;
-      background:#f3e0d5;
-      color:#7d5d51;
+      background:var(--tag-bg);
+      color:var(--ink);
       font-size:11px;
       white-space:nowrap;
       max-width:100%;
       overflow:hidden;
       text-overflow:ellipsis;
     }
-    .tag.alt{background:#efe6dd}
-    .tag.neutral{background:#eee9e4;color:#8d827d}
+    .tag.alt{background:var(--tag-alt)}
+    .tag.neutral{background:var(--tag-neutral-bg);color:var(--tag-neutral-ink)}
     .tag.fav{background:var(--fav-bg);color:var(--fav-ink);border:1px solid var(--fav-border);font-weight:700}
 
     .calendar-scroll .day.has-event{
       background:var(--event-bg,#f6e5dc);
       border-color:var(--event-border,#c89c8f);
       box-shadow:inset 0 0 0 1px var(--event-border,#c89c8f);
+      color:#5e3e34;
     }
+    .calendar-scroll .day.has-event .date-pill{background:rgba(255,255,255,.65);color:#6e4d41}
     .calendar-scroll .day.has-event.selected{outline:2px solid #765547;outline-offset:-2px}
     .event-label{
       display:block;
       font-size:11px;
       line-height:1.25;
-      color:#69463d;
+      color:#5e3e34;
       font-weight:800;
       overflow:hidden;
       text-overflow:ellipsis;
       white-space:nowrap;
-      background:#ffffffba;
+      background:rgba(255,255,255,.78);
       border-radius:7px;
       padding:3px 5px;
       max-width:100%;
     }
     .event-section{
-      border:1px solid #ddbeb0;
+      border:1px solid var(--line-light);
       border-radius:15px;
-      background:#fff6ed;
+      background:var(--note-bg);
       padding:13px 14px;
       margin-bottom:16px;
     }
-    .event-section h3{margin:0 0 10px;font-size:15px;color:#80584b}
+    .event-section h3{margin:0 0 10px;font-size:15px;color:var(--ink)}
     .event-entry{
       border-left:4px solid var(--entry-accent,#ba8b7c);
       padding:7px 10px;
       margin:8px 0;
-      background:#fffaf6;
+      background:var(--surface);
       border-radius:0 9px 9px 0;
     }
     .event-entry strong{display:block;font-size:14px}
-    .event-entry p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#765f53}
-    .event-entry small{font-size:11px;color:#997d72}
-    .event-inline-status{font-size:12px;color:#946f60;margin:0 0 10px}
+    .event-entry p{margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:var(--ink-soft)}
+    .event-entry small{font-size:11px;color:var(--ink-soft)}
 
     .detail-list{display:grid;gap:12px}
     .shift-row{
@@ -338,13 +496,13 @@
       gap:12px;
       align-items:flex-start;
       padding:13px 0;
-      border-bottom:1px dashed #e3d3c9;
+      border-bottom:1px dashed var(--border-soft);
     }
     .shift-row:last-child{border-bottom:none}
     .clock{
       min-width:118px;
       font-weight:800;
-      color:#8f6c5f;
+      color:var(--ink);
       font-size:13px;
     }
     .clock span{display:block;font-weight:500;color:var(--ink-soft);margin-top:2px}
@@ -352,10 +510,10 @@
     .chip{
       padding:6px 10px;
       border-radius:999px;
-      background:#fbf1ea;
-      color:#7c584b;
+      background:var(--chip-bg);
+      color:var(--ink);
       font-size:13px;
-      border:1px solid #eedfd5;
+      border:1px solid var(--chip-border);
     }
     .chip.fav{
       background:var(--fav-bg);
@@ -370,27 +528,32 @@
       font-size:14px;
     }
 
+    /* 女僕查班 */
     .maids{
       display:grid;
-      grid-template-columns:repeat(auto-fill,minmax(180px,1fr));
+      grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
       gap:12px;
     }
     .maid-card{
       position:relative;
       width:100%;
       text-align:left;
-      padding:16px 42px 16px 16px;
+      padding:16px 44px 16px 16px;
       border-radius:18px;
-      border:1.5px solid #ead9cf;
-      background:linear-gradient(180deg,#fffefb,#f8f1eb);
+      border:1.5px solid var(--border-soft);
+      background:var(--surface);
       cursor:pointer;
+      transition:.18s ease;
     }
+    .maid-card:hover{transform:translateY(-1px);border-color:var(--line)}
     .maid-card.is-fav{
       border-color:var(--fav-border);
-      background:linear-gradient(180deg,#fff9fb,#fceef3);
+      background:var(--fav-bg);
+      color:var(--fav-ink);
     }
-    .maid-card strong{display:block;font-size:20px;margin-bottom:4px}
-    .maid-card span{font-size:13px;color:var(--ink-soft)}
+    .maid-card strong{display:block;font-size:19px;margin-bottom:4px}
+    .maid-card .maid-sub{display:block;font-size:12px;color:var(--ink-soft);margin-top:2px}
+    .maid-card.is-fav .maid-sub{color:var(--fav-ink);opacity:.85}
     .fav-btn{
       position:absolute;
       top:10px;
@@ -403,8 +566,8 @@
       place-items:center;
       font-size:16px;
       line-height:1;
-      background:#fff;
-      border:1px solid #e6d6cb;
+      background:var(--surface);
+      border:1px solid var(--border-soft);
       color:#bfa396;
       box-shadow:none;
     }
@@ -412,6 +575,13 @@
       background:var(--fav-bg);
       border-color:var(--fav-border);
       color:var(--fav-ink);
+    }
+    .maid-profile-bar{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      align-items:center;
+      margin-bottom:12px;
     }
     .persondays{display:grid;gap:10px}
     .personday{
@@ -421,9 +591,103 @@
       gap:10px;
       padding:14px;
       border-radius:16px;
-      background:#fffaf5;
-      border:1px solid #eee1d7;
+      background:var(--surface);
+      border:1px solid var(--border-soft);
       flex-wrap:wrap;
+    }
+
+    /* 班表賓果 */
+    .bingo-setup{
+      padding:14px;
+      border-radius:16px;
+      background:var(--note-bg);
+      border:1px solid var(--border-soft);
+      margin-bottom:16px;
+    }
+    .bingo-fav-picks{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      margin:10px 0;
+    }
+    .pick-pill{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:6px 11px;
+      border-radius:999px;
+      border:1.5px solid var(--border-soft);
+      background:var(--surface);
+      font-size:13px;
+      cursor:pointer;
+      user-select:none;
+    }
+    .pick-pill.checked{
+      background:var(--fav-bg);
+      border-color:var(--fav-border);
+      color:var(--fav-ink);
+      font-weight:700;
+    }
+    .pick-pill.disabled{opacity:.45;cursor:not-allowed}
+    .pick-pill input{margin:0}
+    .bingo-status{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-bottom:12px;
+      font-size:14px;
+      font-weight:700;
+    }
+    .bingo-grid{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:10px;
+      max-width:460px;
+      margin:0 auto;
+    }
+    .bingo-cell{
+      aspect-ratio:1 / 1;
+      border-radius:16px;
+      border:2px solid var(--border-soft);
+      background:var(--surface);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      padding:8px;
+      gap:4px;
+      position:relative;
+      font-weight:700;
+      font-size:15px;
+    }
+    .bingo-cell .b-icon{font-size:22px;line-height:1}
+    .bingo-cell .b-stamp{
+      position:absolute;
+      top:6px;
+      right:8px;
+      font-size:13px;
+      opacity:0;
+      transition:.15s ease;
+    }
+    .bingo-cell.hit{
+      background:var(--bingo-hit-bg);
+      border-color:var(--fav-border);
+      color:var(--fav-ink);
+    }
+    .bingo-cell.hit .b-stamp{opacity:1}
+    .bingo-cell.in-line{
+      background:var(--bingo-line-bg);
+      border-color:var(--bingo-line-border);
+      box-shadow:0 0 0 2px var(--bingo-line-border);
+      animation:bingoPop .35s ease;
+    }
+    @keyframes bingoPop{
+      0%{transform:scale(.95)}
+      60%{transform:scale(1.04)}
+      100%{transform:scale(1)}
     }
 
     .modal-actions{
@@ -435,32 +699,32 @@
     .note{
       padding:12px 14px;
       border-radius:14px;
-      background:#f8f1ea;
-      border:1px solid #ead7c9;
-      color:#87695d;
+      background:var(--note-bg);
+      border:1px solid var(--border-soft);
+      color:var(--ink-soft);
       font-size:13px;
     }
     .footer{
       text-align:center;
       margin-top:24px;
-      color:#977b70;
+      color:var(--ink-soft);
       font-size:12px;
       letter-spacing:.04em;
     }
     .hidden{display:none !important}
 
     .mofu-dialog{
-      border:1.5px solid #b78f82;
+      border:1.5px solid var(--line);
       border-radius:22px;
       padding:0;
-      width:min(92vw,570px);
+      width:min(92vw,580px);
       max-height:min(86dvh,800px);
       overflow:auto;
-      background:#faf5ed;
-      color:#6e4d41;
-      box-shadow:0 24px 75px rgba(45,28,22,.28);
+      background:var(--paper);
+      color:var(--ink);
+      box-shadow:0 24px 75px rgba(20,12,10,.38);
     }
-    .mofu-dialog::backdrop{background:rgba(35,24,21,.58);backdrop-filter:blur(3px)}
+    .mofu-dialog::backdrop{background:rgba(20,14,12,.62);backdrop-filter:blur(3px)}
     .mofu-dialog .modal-inner{padding:23px}
     .modal-head{
       display:flex;
@@ -469,23 +733,23 @@
       gap:14px;
       margin-bottom:14px;
       padding-bottom:12px;
-      border-bottom:1px solid #e6d6cb;
+      border-bottom:1px solid var(--border-soft);
     }
     .modal-head h2{margin:3px 0 4px;font-size:23px}
-    .modal-eyebrow{font-size:10px;letter-spacing:.16em;color:#b38d7f;font-weight:700}
+    .modal-eyebrow{font-size:10px;letter-spacing:.16em;color:var(--line);font-weight:700}
     .modal-close{
       flex:0 0 auto;
       min-width:44px;
       min-height:44px;
       border-radius:50%;
       font-size:19px;
-      background:#f1e5dc;
-      border:1px solid #d9bcad;
+      background:var(--surface);
+      border:1px solid var(--line-light);
     }
     .mofu-dialog .persondays{max-width:100%}
 
     @media (max-width: 900px){
-      .logo{font-size:54px}
+      .logo{font-size:52px}
       .menu-ribbon{font-size:28px}
       .day{min-height:98px}
     }
@@ -494,6 +758,7 @@
       .page{margin:0;padding:14px 12px 30px;border-radius:0;min-height:100vh}
       .page:before{inset:6px;border-width:1px}
       .corner{font-size:24px}
+      .theme-toggle{top:14px;right:48px;padding:5px 9px}
       .top-ribbon{margin:0 0 7px}
       .brand-wrap{padding:0 8px 10px}
       .brand-box{padding:18px 12px 14px;min-width:100%}
@@ -503,15 +768,16 @@
       .tagline{font-size:11px;letter-spacing:.02em}
       .menu-ribbon{font-size:20px;padding:8px 20px;margin:8px auto 12px;width:100%}
       .menu-ribbon:before,.menu-ribbon:after{font-size:16px}
-      .welcome-note{font-size:13px;padding:0 10px;margin:0 auto 14px}
+      .welcome-note{font-size:13px;padding:0 8px;margin:0 auto 14px}
       .toolbar{display:grid;gap:10px;margin:0 0 12px}
-      .tabs{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
-      .tabs button{min-height:46px;width:100%;font-size:14px;padding:10px 7px}
+      .tabs{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:6px}
+      .tabs button{min-height:44px;width:100%;font-size:13px;padding:8px 4px}
       .month-ctrl{display:grid;grid-template-columns:1fr auto 1fr auto;width:100%;gap:6px}
       .month-ctrl button{min-height:42px;padding:8px 6px}
-      #monthLabel{font-size:14px;white-space:nowrap;min-width:106px;text-align:center}
-      .card{padding:13px 9px;border-radius:15px;min-width:0}
-      .card-title{gap:5px;margin-bottom:11px}
+      #monthLabel{font-size:14px;white-space:nowrap;min-width:104px;text-align:center}
+      .quick-grid{grid-template-columns:1fr}
+      .card{padding:13px 10px;border-radius:15px;min-width:0}
+      .card-title{gap:6px;margin-bottom:10px}
       .card-title h2{font-size:17px}
       .card-title .hint{font-size:11px}
       .calendar-scroll .week-head,.calendar-scroll .calendar{min-width:760px;gap:6px}
@@ -519,16 +785,17 @@
       .calendar-scroll .tag{font-size:11px;padding:4px 6px}
       .detail-list{gap:4px}
       .shift-row{gap:8px;padding:12px 4px}
-      .clock{min-width:95px}
+      .clock{min-width:92px}
       .clock span{font-size:11px}
       .chips{gap:5px}
       .chip{font-size:12px}
-      .maids{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}
-      .maid-card{padding:12px 38px 12px 12px;min-height:75px}
-      .maid-card strong{font-size:19px}
+      .maids{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px}
+      .maid-card{padding:12px 38px 12px 12px;min-height:78px}
+      .maid-card strong{font-size:18px}
       .personday{padding:10px;align-items:flex-start}
       .personday .inline-actions{width:100%;justify-content:space-between}
       .personday .chip{white-space:normal}
+      .bingo-cell{font-size:13px}
       .note{font-size:12px}
       .footer{font-size:11px}
       .mofu-dialog{margin:auto auto 0;width:100%;max-width:100%;max-height:85dvh;border-radius:24px 24px 0 0;border-bottom:0}
@@ -548,6 +815,7 @@
     <div class="corner tr">🐾</div>
     <div class="corner bl">🐾</div>
     <div class="corner br">🐾</div>
+    <button id="themeToggle" type="button" class="theme-toggle" onclick="toggleTheme()" aria-label="切換深色模式">🌙 深色</button>
 
     <div class="top-ribbon">
       <div class="line"></div>
@@ -565,12 +833,13 @@
     </section>
 
     <div class="menu-ribbon">MENU</div>
-    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份會自動讀取對應的 Google 試算表分頁。週三固定公休；平假日班別與特殊班次由 Google 試算表的「班別規則」集中管理，特殊假日依試算表設定切換。</p>
+    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份自動讀取對應的 Google 試算表分頁。週三固定公休；特殊假日與班次規則由試算表集中管理。</p>
 
     <div class="toolbar">
       <div class="tabs">
         <button id="tabCalendar" class="active" onclick="setTab('calendar')">🐾 日期查班</button>
         <button id="tabMaids" onclick="setTab('maids')">🎀 女僕查班</button>
+        <button id="tabBingo" onclick="setTab('bingo')">🎯 班表賓果</button>
       </div>
       <div class="month-ctrl">
         <button onclick="moveMonth(-1)" aria-label="上個月">‹ 上月</button>
@@ -580,16 +849,31 @@
       </div>
     </div>
 
+    <div class="sync-meta">
+      <span id="publicSyncState" aria-live="polite">↻ 正在連線…</span>
+      <div class="inline-actions">
+        <span id="eventStatus" role="status" aria-live="polite">活動讀取中…</span>
+        <button type="button" class="small" onclick="refreshAll()">↻ 重新同步</button>
+      </div>
+    </div>
+
+    <div id="syncTroubleshoot" hidden class="note" style="margin-bottom:14px;border-color:#d48da8">
+      <strong>班表同步失敗</strong>
+      <div id="syncErrorDetail" style="overflow-wrap:anywhere;margin:5px 0"></div>
+      <div class="muted">若仍失敗，請確認 <code>/api/sheet</code> 是否正確回傳 CSV。</div>
+    </div>
+
     <section id="calendarPage">
+      <div id="countdownBox"></div>
+      <div id="quickTodayBox" class="quick-grid"></div>
+
       <div class="card">
         <div class="card-title">
           <h2>✦ 月曆查班</h2>
-          <div class="card-title-right">
-            <button id="favFilterBtn" type="button" class="small hidden" onclick="toggleFavFilter()">☆ 只看收藏</button>
-            <span class="muted hint">點日期查看當天班次，手機可左右滑動月曆｜週三公休</span>
-          </div>
+          <span class="muted hint">點日期看詳細班次，手機可左右滑動｜週三公休</span>
         </div>
-        <div id="eventStatus" class="event-inline-status" role="status" aria-live="polite">正在讀取活動資料…</div>
+        <div id="monthEventsStrip" class="month-events-strip"></div>
+        <div id="filterBar" class="filter-bar"></div>
         <div class="calendar-scroll" role="region" aria-label="可左右滑動的月份月曆" tabindex="0">
           <div class="week-head"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
           <div id="calendar" class="calendar"></div>
@@ -600,10 +884,22 @@
     <section id="maidsPage" class="hidden">
       <div class="card">
         <div class="card-title">
-          <h2>♡ 選擇女僕</h2>
-          <span class="muted hint">點選卡片看本月出勤，點右上角 ★ 收藏常看的女僕</span>
+          <h2>♡ 女僕一覽</h2>
+          <span class="muted hint">點選卡片看本月出勤與 IG，點右上角 ★ 收藏主推</span>
         </div>
         <div id="maidCards" class="maids"></div>
+      </div>
+    </section>
+
+    <section id="bingoPage" class="hidden">
+      <div class="card">
+        <div class="card-title">
+          <h2>🎯 本月班表賓果</h2>
+          <span class="muted hint">紀錄本月遇見的女僕，資料存於本機、每月獨立計算</span>
+        </div>
+        <div id="bingoSetup" class="bingo-setup"></div>
+        <div id="bingoStatus" class="bingo-status"></div>
+        <div id="bingoGrid" class="bingo-grid"></div>
       </div>
     </section>
 
@@ -633,32 +929,33 @@
           </div>
           <button type="button" class="modal-close" onclick="closeModal('maidModal')" aria-label="關閉女僕出勤視窗">✕</button>
         </div>
+        <div id="maidProfileBar" class="maid-profile-bar"></div>
         <div id="maidModalActions" class="modal-actions"></div>
         <div id="maidDetail" class="persondays"></div>
       </div>
     </dialog>
 
     <div class="footer">
-      Made with ♡ for MOFU｜v1.0.2｜Google Sheet 線上出勤查詢｜班表請以店家公告為準
-      <div id="publicSyncState" aria-live="polite" style="margin:12px auto 0;max-width:750px;font-size:13px;line-height:1.6"></div>
-      <div id="syncTroubleshoot" hidden style="margin:10px auto 0;max-width:750px;padding:13px;border:1px solid #dcb9ab;border-radius:12px;background:#fff8f2;text-align:left;line-height:1.6;font-size:13px">
-        <strong>班表同步失敗</strong>
-        <div id="syncErrorDetail" style="overflow-wrap:anywhere;margin:5px 0"></div>
-        <button type="button" onclick="syncSheet(true)" class="small" style="margin:5px 0">↻ 重新同步</button>
-        <div class="muted">若仍失敗，請開啟本站網址後加上 <code>/api/sheet</code>，確認回傳的是 CSV，而不是 HTML 或錯誤訊息。</div>
-      </div>
+      Made with ♡ for MOFU｜v2.0.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
     </div>
   </main>
 
   <script>
-    const APP_VERSION = '1.0.2';
+    const APP_VERSION = '2.0.0';
     const FAV_KEY = 'mofu-fav-maids-v1';
+    const THEME_KEY = 'mofu-theme-v1';
+    const BINGO_PREFIX = 'mofu-bingo-v1-';
     const weekdays = ['日','一','二','三','四','五','六'];
     const pad = n => String(n).padStart(2, '0');
     const today = new Date();
+    const todayStr = formatDate(today);
+    const tomorrowDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    const tomorrowStr = formatDate(tomorrowDate);
+    const currentMonthKey = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
+
     let year = today.getFullYear();
     let month = today.getMonth();
-    let selected = formatDate(today);
+    let selected = todayStr;
     let selectedMaid = null;
     let currentTab = 'calendar';
     let syncSequence = 0;
@@ -666,13 +963,70 @@
     let isLoadingSheet = false;
     let lastFocusSync = 0;
     let data = { maids: [], shifts: [], holidays: [] };
+    let homeData = null; // 保留當月資料供今日/明日快捷與推活倒數使用
     let events = [];
     let eventRequestCounter = 0;
     let shiftRules = null;
     let shiftRulesPromise = null;
-    let onlyFavs = false;
-    let favMaids = loadFavMaids();
+    let maidProfiles = new Map(); // name -> { name, animal, icon, ig, hidden }
+    let maidRequestCounter = 0;
 
+    let onlyFavs = false;
+    let shiftFilter = 'ALL';
+    let favMaids = loadFavMaids();
+    let bingoMustFavs = new Set([...favMaids].slice(0, 9));
+    let initialDeepLinkHandled = false;
+    let pendingDeepLink = parseDeepLink();
+
+    // --- 主題切換 ---
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+    }
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const btn = document.getElementById('themeToggle');
+      if (btn) btn.textContent = theme === 'dark' ? '☀️ 淺色' : '🌙 深色';
+    }
+    function toggleTheme() {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      localStorage.setItem(THEME_KEY, next);
+      applyTheme(next);
+    }
+
+    // --- 分享連結解析 ---
+    function parseDeepLink() {
+      const params = new URLSearchParams(location.search);
+      const maid = (params.get('maid') || '').trim();
+      const date = (params.get('date') || '').trim();
+      if (/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(date)) {
+        const d = parseDate(date);
+        year = d.getFullYear();
+        month = d.getMonth();
+        selected = date;
+        return { type: 'date', value: date };
+      }
+      if (maid) return { type: 'maid', value: maid };
+      return null;
+    }
+    async function copyShareLink(type, value, btnEl) {
+      const url = new URL(location.href);
+      url.search = '';
+      url.searchParams.set(type, value);
+      try {
+        await navigator.clipboard.writeText(url.toString());
+        if (btnEl) {
+          const orig = btnEl.textContent;
+          btnEl.textContent = '✓ 已複製連結';
+          setTimeout(() => { btnEl.textContent = orig; }, 1600);
+        }
+      } catch (e) {
+        prompt('複製下方分享連結：', url.toString());
+      }
+    }
+
+    // --- 收藏女僕 ---
     function loadFavMaids() {
       try {
         const arr = JSON.parse(localStorage.getItem(FAV_KEY));
@@ -687,27 +1041,30 @@
     function toggleFav(encodedName, ev) {
       if (ev) ev.stopPropagation();
       const name = decodeURIComponent(encodedName);
-      if (favMaids.has(name)) favMaids.delete(name);
-      else favMaids.add(name);
+      if (favMaids.has(name)) {
+        favMaids.delete(name);
+        bingoMustFavs.delete(name);
+      } else {
+        favMaids.add(name);
+        if (bingoMustFavs.size < 9) bingoMustFavs.add(name);
+      }
       if (!favMaids.size) onlyFavs = false;
       saveFavMaids();
       render();
     }
-    function toggleFavFilter() {
-      onlyFavs = !onlyFavs;
-      render();
-    }
+    function toggleFavFilter() { onlyFavs = !onlyFavs; render(); }
+    function setShiftFilter(code) { shiftFilter = code; render(); }
 
     function formatDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function parseDate(s) { return new Date(s + 'T12:00:00'); }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
     function isClosed(d) { return d.getDay() === 3; }
-    function isHolidayMode(d) { return isWeekend(d) || data.holidays.includes(formatDate(d)); }
-    function calendarDayType(d) {
+    function isHolidayMode(d, holidaysArr = data.holidays) { return isWeekend(d) || holidaysArr.includes(formatDate(d)); }
+    function calendarDayType(d, holidaysArr = data.holidays) {
       if (isClosed(d)) return '公休';
       if (isWeekend(d)) return '週末';
-      if (data.holidays.includes(formatDate(d))) return '假日';
+      if (holidaysArr.includes(formatDate(d))) return '假日';
       return '平日';
     }
 
@@ -724,10 +1081,9 @@
       if (rule.finish <= 1440) return `${padClock(rule.begin)}–${padClock(rule.finish)}`;
       return `${padClock(rule.begin)}–翌日 ${padClock(rule.finish - 1440)}（${padClock(rule.finish)}）`;
     }
-
-    function getShiftRuleEntries(d) {
+    function getShiftRuleEntries(d, holidaysArr = data.holidays) {
       if (isClosed(d)) return [];
-      const day = formatDate(d), base = isHolidayMode(d) ? '假日' : '平日';
+      const day = formatDate(d), base = isHolidayMode(d, holidaysArr) ? '假日' : '平日';
       const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
       const applicable = source.filter(r => r.scope === base || r.scope === '每日' || (r.scope === '指定日期' && day >= r.start && day <= r.end));
       const byCode = new Map();
@@ -735,24 +1091,81 @@
       for (const r of applicable.filter(x => x.scope === '指定日期')) byCode.set(r.code, r);
       return [...byCode.values()].sort((a, b) => a.order - b.order || a.begin - b.begin || a.code.localeCompare(b.code, 'zh-Hant'));
     }
-
-    function getShiftDefs(d) {
-      const defs = getShiftRuleEntries(d).map(r => [r.code, formatShiftTime(r)]);
+    function getShiftDefs(d, shiftsArr = data.shifts, holidaysArr = data.holidays) {
+      const defs = getShiftRuleEntries(d, holidaysArr).map(r => [r.code, formatShiftTime(r)]);
       const day = formatDate(d);
       if (!isClosed(d)) {
-        for (const rec of data.shifts) {
+        for (const rec of shiftsArr) {
           if (rec.date === day && !defs.some(([code]) => code === rec.shift)) defs.push([rec.shift, '時間待確認']);
         }
       }
       return defs;
     }
-
     function shiftRank(date, code) {
       const rank = getShiftRuleEntries(parseDate(date)).findIndex(x => x.code === code);
       return rank < 0 ? 999 : rank;
     }
 
-    // --- .ics 行事曆匯出工具 ---
+    // --- 女僕檔案 (/api/maids) ---
+    function normalizeIgHandle(raw) {
+      const v = String(raw || '').trim();
+      if (!v) return '';
+      const urlMatch = v.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
+      const handle = (urlMatch ? urlMatch[1] : v.replace(/^@+/, '')).trim();
+      return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? handle : '';
+    }
+    function parseMaidProfilesCsv(raw) {
+      const rows = parseCsv(raw);
+      const map = new Map();
+      if (!rows.length) return map;
+      const headers = rows[0].map(x => String(x || '').replace(/[\s\uFEFF\u00a0]/g, '').toLowerCase());
+      const col = names => headers.findIndex(h => names.includes(h));
+      const cName = col(['女僕', '女仆', '女僕名稱', '姓名', '名字', 'maid', 'name']);
+      const cAnimal = col(['獸設', '动物', '動物', '動物設定', 'animal', 'species']);
+      const cIcon = col(['圖示', '图示', '表情', 'emoji', 'icon']);
+      const cIg = col(['ig', 'instagram', '社群', '帳號', '账号']);
+      const cStatus = col(['狀態', '状态', 'status']);
+      if (cName < 0) return map;
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const name = String(r[cName] || '').trim();
+        if (!name) continue;
+        const status = cStatus >= 0 ? String(r[cStatus] || '').trim().toLowerCase() : '';
+        const hidden = ['畢業', '已畢業', '隐藏', '隱藏', 'hidden', 'inactive', 'graduated'].includes(status);
+        map.set(name, {
+          name,
+          animal: cAnimal >= 0 ? String(r[cAnimal] || '').trim() : '',
+          icon: cIcon >= 0 ? String(r[cIcon] || '').trim() : '',
+          ig: cIg >= 0 ? normalizeIgHandle(r[cIg]) : '',
+          hidden
+        });
+      }
+      return map;
+    }
+    async function syncMaidProfiles(force = false) {
+      const id = ++maidRequestCounter;
+      try {
+        const res = await fetch(force ? '/api/maids?fresh=' + Date.now() : '/api/maids', { cache: force ? 'no-store' : 'default' });
+        if (id !== maidRequestCounter) return;
+        if (res.status === 204) { maidProfiles = new Map(); render(); return; }
+        if (!res.ok) throw Error(`HTTP ${res.status}`);
+        maidProfiles = parseMaidProfilesCsv(await res.text());
+        if (id !== maidRequestCounter) return;
+        render();
+      } catch (err) {
+        console.warn('女僕檔案讀取失敗（不影響班表顯示）：', err);
+      }
+    }
+    function getMaidIcon(name) {
+      const p = maidProfiles.get(name);
+      if (p && p.icon) return p.icon;
+      return isFav(name) ? '♥' : '♡';
+    }
+    function isMaidHidden(name) {
+      return !!maidProfiles.get(name)?.hidden;
+    }
+
+    // --- .ics 與 Google 日曆匯出（含開班前 1 小時提醒） ---
     function icsEscape(str) {
       return String(str || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
     }
@@ -771,7 +1184,7 @@
       const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
-        'PRODID:-//MOFU Maid Cafe//Schedule//ZH',
+        'PRODID:-//MOFU Maid Cafe//Schedule v2//ZH',
         'CALSCALE:GREGORIAN',
         'METHOD:PUBLISH'
       ];
@@ -785,6 +1198,11 @@
         } else {
           lines.push(`DTSTART:${toIcsUtc(ev.date, ev.begin)}`);
           lines.push(`DTEND:${toIcsUtc(ev.date, ev.finish)}`);
+          lines.push('BEGIN:VALARM');
+          lines.push('TRIGGER:-PT60M');
+          lines.push('ACTION:DISPLAY');
+          lines.push(`DESCRIPTION:${icsEscape(ev.summary)} 即將於 1 小時後開始`);
+          lines.push('END:VALARM');
         }
         lines.push(`SUMMARY:${icsEscape(ev.summary)}`);
         if (ev.description) lines.push(`DESCRIPTION:${icsEscape(ev.description)}`);
@@ -802,6 +1220,18 @@
       a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function googleCalendarUrl(ev) {
+      const dates = ev.allDay
+        ? `${ev.date.replace(/-/g, '')}/${nextDateYmd(ev.date)}`
+        : `${toIcsUtc(ev.date, ev.begin)}/${toIcsUtc(ev.date, ev.finish)}`;
+      const u = new URL('https://calendar.google.com/calendar/render');
+      u.searchParams.set('action', 'TEMPLATE');
+      u.searchParams.set('text', ev.summary);
+      u.searchParams.set('dates', dates);
+      u.searchParams.set('details', ev.description || '');
+      u.searchParams.set('location', '沫芙 MOFU 女僕咖啡廳');
+      return u.toString();
     }
     function makeMaidDayEvent(maid, date, shiftCodes) {
       const rules = getShiftRuleEntries(parseDate(date));
@@ -824,6 +1254,27 @@
       }
       return { ...base, allDay: true };
     }
+    function makeDaySummaryEvent(dateStr) {
+      const d = parseDate(dateStr);
+      const defs = getShiftDefs(d);
+      const shifts = getShifts(dateStr);
+      const dayEvs = eventsOn(dateStr);
+      const lines = [];
+      if (dayEvs.length) {
+        lines.push('【當日活動】');
+        for (const e of dayEvs) lines.push(`• ${e.name}${e.note ? '：' + e.note : ''}`);
+        lines.push('');
+      }
+      lines.push('【出勤名單】');
+      for (const [key, time] of defs) {
+        const names = shifts.filter(x => x.shift === key).map(x => x.maid);
+        lines.push(`${key}班 (${time})：${names.length ? names.join('、') : '尚未公布'}`);
+      }
+      const rules = getShiftRuleEntries(d);
+      return rules.length
+        ? { uid: `day-${dateStr}`, date: dateStr, allDay: false, begin: Math.min(...rules.map(r => r.begin)), finish: Math.max(...rules.map(r => r.finish)), summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') }
+        : { uid: `day-${dateStr}`, date: dateStr, allDay: true, summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') };
+    }
     function exportSingleShiftIcs(encodedName, dateStr) {
       const maid = decodeURIComponent(encodedName);
       const codes = data.shifts.filter(x => x.maid === maid && x.date === dateStr).map(x => x.shift);
@@ -844,27 +1295,8 @@
       downloadIcs(`MOFU_${maid}_${year}-${pad(month + 1)}.ics`, vevents);
     }
     function exportDayIcs(dateStr) {
-      const d = parseDate(dateStr);
-      if (isClosed(d)) return;
-      const defs = getShiftDefs(d);
-      const shifts = getShifts(dateStr);
-      const dayEvs = eventsOn(dateStr);
-      const lines = [];
-      if (dayEvs.length) {
-        lines.push('【當日活動】');
-        for (const e of dayEvs) lines.push(`• ${e.name}${e.note ? '：' + e.note : ''}`);
-        lines.push('');
-      }
-      lines.push('【出勤名單】');
-      for (const [key, time] of defs) {
-        const names = shifts.filter(x => x.shift === key).map(x => x.maid);
-        lines.push(`${key}班 (${time})：${names.length ? names.join('、') : '尚未公布'}`);
-      }
-      const rules = getShiftRuleEntries(d);
-      const ev = rules.length
-        ? { uid: `day-${dateStr}`, date: dateStr, allDay: false, begin: Math.min(...rules.map(r => r.begin)), finish: Math.max(...rules.map(r => r.finish)), summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') }
-        : { uid: `day-${dateStr}`, date: dateStr, allDay: true, summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') };
-      downloadIcs(`MOFU_班表_${dateStr}.ics`, [ev]);
+      if (isClosed(parseDate(dateStr))) return;
+      downloadIcs(`MOFU_班表_${dateStr}.ics`, [makeDaySummaryEvent(dateStr)]);
     }
 
     function renderShiftRuleNote() {
@@ -896,11 +1328,11 @@
         order: find(['排序', '順序', 'order'])
       };
       if (['scope', 'code', 'begin', 'finish'].some(k => pos[k] < 0)) {
-        throw Error('班別規則須含「適用範圍、班別、開始時間、結束時間」；實際表頭：' + rows[0].join('、'));
+        throw Error('班別規則須含「適用範圍、班別、開始時間、結束時間」');
       }
       const parseTime = (v, row) => {
         const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim());
-        if (!m) throw Error(`班別規則第 ${row} 行時間需用 HH:MM（如 22:00、25:00）`);
+        if (!m) throw Error(`班別規則第 ${row} 行時間需用 HH:MM`);
         const hh = +m[1], mm = +m[2];
         if (hh > 47 || mm > 59) throw Error(`班別規則第 ${row} 行時間超出範圍`);
         return hh * 60 + mm;
@@ -910,17 +1342,17 @@
         const r = rows[i], get = k => pos[k] < 0 ? '' : String(r[pos[k]] || '').trim();
         if (!r.some(v => String(v || '').trim())) continue;
         const scope = get('scope'), code = get('code'), startRaw = get('start'), endRaw = get('end');
-        if (!['平日', '假日', '每日', '指定日期'].includes(scope)) throw Error(`班別規則第 ${i + 1} 行適用範圍只能填平日、假日、每日、指定日期`);
-        if (!code || code.length > 16 || /[+＋,]/.test(code)) throw Error(`班別規則第 ${i + 1} 行班別代碼不可空白或含 +、逗號`);
+        if (!['平日', '假日', '每日', '指定日期'].includes(scope)) throw Error(`班別規則第 ${i + 1} 行適用範圍錯誤`);
+        if (!code || code.length > 16 || /[+＋,]/.test(code)) throw Error(`班別規則第 ${i + 1} 行班別代碼錯誤`);
         const start = scope === '指定日期' ? normalizeEventDate(startRaw) : '';
         const end = scope === '指定日期' ? normalizeEventDate(endRaw || startRaw) : '';
-        if (scope === '指定日期' && (!start || !end || end < start)) throw Error(`班別規則第 ${i + 1} 行需填正確的起訖日期`);
+        if (scope === '指定日期' && (!start || !end || end < start)) throw Error(`班別規則第 ${i + 1} 行日期錯誤`);
         const begin = parseTime(get('begin'), i + 1), finish = parseTime(get('finish'), i + 1);
-        if (finish <= begin) throw Error(`班別規則第 ${i + 1} 行結束時間必須晚於開始時間；跨日用 25:00 等格式`);
+        if (finish <= begin) throw Error(`班別規則第 ${i + 1} 行結束時間必須晚於開始時間`);
         const orderText = get('order'), order = orderText ? Number(orderText) : begin;
         if (!Number.isFinite(order)) throw Error(`班別規則第 ${i + 1} 行排序需為數字`);
         const key = [scope, start, end, code].join('|');
-        if (unique.has(key)) throw Error(`班別規則第 ${i + 1} 行有重複定義：${code}`);
+        if (unique.has(key)) throw Error(`班別規則第 ${i + 1} 行重複定義：${code}`);
         unique.add(key);
         parsed.push({ scope, start, end, code, begin, finish, order });
       }
@@ -941,16 +1373,21 @@
       return shiftRulesPromise;
     }
 
-    function getShifts(dateStr) { return data.shifts.filter(x => x.date === dateStr); }
+    function getShifts(dateStr, shiftsArr = data.shifts) { return shiftsArr.filter(x => x.date === dateStr); }
     function dateName(dateStr) { const d = parseDate(dateStr); return `${d.getMonth() + 1}月${d.getDate()}日（週${weekdays[d.getDay()]}）`; }
 
-    function setTab(tab) { closeAllModals(); currentTab = tab === 'maids' ? 'maids' : 'calendar'; render(); }
+    function setTab(tab) {
+      closeAllModals();
+      currentTab = ['calendar', 'maids', 'bingo'].includes(tab) ? tab : 'calendar';
+      render();
+    }
     function moveMonth(offset) {
       closeAllModals();
       const d = new Date(year, month + offset, 1);
       year = d.getFullYear();
       month = d.getMonth();
       selected = formatDate(new Date(year, month, 1));
+      shiftFilter = 'ALL';
       render();
       syncSheet();
     }
@@ -958,7 +1395,8 @@
       closeAllModals();
       year = today.getFullYear();
       month = today.getMonth();
-      selected = formatDate(today);
+      selected = todayStr;
+      shiftFilter = 'ALL';
       render();
       syncSheet();
     }
@@ -991,21 +1429,147 @@
     function closeOnBackdrop(event) { if (event.target.tagName === 'DIALOG') event.target.close(); }
 
     function render() {
-      ['calendar', 'maids'].forEach(tab => {
+      ['calendar', 'maids', 'bingo'].forEach(tab => {
         document.getElementById(tab + 'Page').classList.toggle('hidden', currentTab !== tab);
         document.getElementById('tab' + tab[0].toUpperCase() + tab.slice(1)).classList.toggle('active', currentTab === tab);
       });
       document.getElementById('monthLabel').textContent = `${year} 年 ${month + 1} 月`;
-      const favBtn = document.getElementById('favFilterBtn');
-      if (favBtn) {
-        favBtn.classList.toggle('hidden', favMaids.size === 0);
-        favBtn.classList.toggle('fav-active', onlyFavs);
-        favBtn.textContent = onlyFavs ? `★ 只看收藏（${favMaids.size}）` : `☆ 只看收藏（${favMaids.size}）`;
-      }
+      renderCountdown();
+      renderQuickTodayTomorrow();
+      renderMonthEventsStrip();
+      renderFilterBar();
       renderCalendar();
       renderDayDetail();
       renderMaidCards();
+      renderBingo();
       renderShiftRuleNote();
+    }
+
+    // --- 推活倒數 ---
+    function renderCountdown() {
+      const box = document.getElementById('countdownBox');
+      if (!box) return;
+      if (!favMaids.size || !homeData) { box.innerHTML = ''; return; }
+      const now = new Date();
+      const upcoming = [];
+      for (const rec of homeData.shifts) {
+        if (!isFav(rec.maid) || rec.date < todayStr) continue;
+        const d = parseDate(rec.date);
+        if (isClosed(d)) continue;
+        const rules = getShiftRuleEntries(d, homeData.holidays);
+        const r = rules.find(x => x.code === rec.shift);
+        const beginMin = r ? r.begin : 720;
+        const finishMin = r ? r.finish : 1440;
+        const [y, m, day] = rec.date.split('-').map(Number);
+        const startDt = new Date(y, m - 1, day, 0, beginMin);
+        const endDt = new Date(y, m - 1, day, 0, finishMin);
+        if (endDt > now) upcoming.push({ rec, startDt, endDt, timeStr: r ? formatShiftTime(r) : '' });
+      }
+      if (!upcoming.length) {
+        box.innerHTML = `<div class="countdown-banner"><span>★ 本月尚無已收藏女僕的後續排班</span><button type="button" class="small" onclick="setTab('maids')">管理收藏</button></div>`;
+        return;
+      }
+      upcoming.sort((a, b) => a.startDt - b.startDt);
+      const next = upcoming[0];
+      const enc = encodeURIComponent(next.rec.maid);
+      const icon = getMaidIcon(next.rec.maid);
+      let msg = '';
+      if (now >= next.startDt && now <= next.endDt) {
+        msg = `<strong>${escapeHtml(icon)} ${escapeHtml(next.rec.maid)} 現在正在店裡！</strong>（${escapeHtml(next.rec.shift)}班 ${escapeHtml(next.timeStr)}）`;
+      } else {
+        const diffMs = next.startDt - now;
+        const totalMin = Math.ceil(diffMs / 60000);
+        const days = Math.floor(totalMin / 1440);
+        const hrs = Math.floor((totalMin % 1440) / 60);
+        const mins = totalMin % 60;
+        const parts = [];
+        if (days) parts.push(`${days} 天`);
+        if (hrs) parts.push(`${hrs} 小時`);
+        if (!days && mins) parts.push(`${mins} 分鐘`);
+        msg = `距離下次見到 <strong>${escapeHtml(icon)} ${escapeHtml(next.rec.maid)}</strong> 還有 <strong>${parts.join(' ') || '不到 1 分鐘'}</strong>（${dateName(next.rec.date)} ${escapeHtml(next.rec.shift)}班）`;
+      }
+      box.innerHTML = `<div class="countdown-banner"><span>${msg}</span><button type="button" class="small" onclick="selectMaid('${enc}')">查看班表</button></div>`;
+    }
+
+    // --- 今日 / 明日出勤快捷 ---
+    function renderQuickTodayTomorrow() {
+      const box = document.getElementById('quickTodayBox');
+      if (!box) return;
+      const src = homeData || (loadedMonth === currentMonthKey ? data : null);
+      const buildCard = (label, dObj, dStr) => {
+        const closed = isClosed(dObj);
+        const evs = eventsOn(dStr);
+        let body = '';
+        if (closed) {
+          body = '<div class="muted hint">☁ 週三固定公休</div>';
+        } else if (!src) {
+          body = '<div class="muted hint">↻ 正在讀取班表…</div>';
+        } else if (!dStr.startsWith(currentMonthKey)) {
+          body = '<div class="muted hint">跨月日期，點此切換查看</div>';
+        } else {
+          const defs = getShiftDefs(dObj, src.shifts, src.holidays);
+          const shifts = getShifts(dStr, src.shifts);
+          if (!shifts.length) {
+            body = '<div class="muted hint">尚無已登錄班表</div>';
+          } else {
+            body = defs.map(([code]) => {
+              const names = shifts.filter(x => x.shift === code).map(x => x.maid)
+                .sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
+              if (!names.length) return '';
+              const chips = names.map(n => `<span class="tag ${isFav(n) ? 'fav' : ''}">${isFav(n) ? '★ ' : ''}${escapeHtml(n)}</span>`).join('');
+              return `<div class="quick-shift-line"><span class="quick-shift-code">${escapeHtml(code)}班</span><div class="mini-tags">${chips}</div></div>`;
+            }).filter(Boolean).join('');
+          }
+        }
+        const evLine = evs.length ? `<div class="mini-tags">${evs.map(e => `<span class="event-label">✦ ${escapeHtml(e.name)}</span>`).join('')}</div>` : '';
+        return `
+          <button type="button" class="quick-card" onclick="chooseDate('${dStr}')">
+            <div class="quick-head">
+              <strong>${label} · ${dateName(dStr)}</strong>
+              <span class="date-pill">${calendarDayType(dObj, src ? src.holidays : [])}</span>
+            </div>
+            ${evLine}
+            ${body}
+          </button>
+        `;
+      };
+      box.innerHTML = buildCard('🐾 今日出勤', today, todayStr) + buildCard('✨ 明日出勤', tomorrowDate, tomorrowStr);
+    }
+
+    // --- 本月活動快覽列 ---
+    function renderMonthEventsStrip() {
+      const el = document.getElementById('monthEventsStrip');
+      if (!el) return;
+      const mStart = `${year}-${pad(month + 1)}-01`;
+      const mEnd = `${year}-${pad(month + 1)}-${pad(new Date(year, month + 1, 0).getDate())}`;
+      const list = events.filter(e => e.start <= mEnd && e.end >= mStart);
+      if (!list.length) { el.innerHTML = ''; return; }
+      el.innerHTML = list.map(e => {
+        const pal = EVENT_PALETTE[e.color] || EVENT_PALETTE['粉色'];
+        const jumpDate = e.start < mStart ? mStart : e.start;
+        const range = e.start === e.end ? e.start.slice(5) : `${e.start.slice(5)}～${e.end.slice(5)}`;
+        return `<button type="button" class="event-pill-btn" style="--ev-bg:${pal[0]};--ev-border:${pal[1]}" onclick="chooseDate('${jumpDate}')">🎀 ${escapeHtml(e.name)}（${range}）</button>`;
+      }).join('');
+    }
+
+    // --- 班別與收藏篩選列 ---
+    function renderFilterBar() {
+      const bar = document.getElementById('filterBar');
+      if (!bar) return;
+      const codes = new Set(['早', '中', '晚']);
+      for (const s of data.shifts) codes.add(s.shift);
+      const sortedCodes = [...codes].sort((a, b) => {
+        const order = { '早': 1, '中': 2, '晚': 3 };
+        return (order[a] || 99) - (order[b] || 99) || a.localeCompare(b, 'zh-Hant');
+      });
+      const btns = [
+        `<button type="button" class="small ${shiftFilter === 'ALL' ? 'active' : ''}" onclick="setShiftFilter('ALL')">全部班別</button>`,
+        ...sortedCodes.map(c => `<button type="button" class="small ${shiftFilter === c ? 'active' : ''}" onclick="setShiftFilter('${escapeHtml(c)}')">${escapeHtml(c)}班</button>`)
+      ];
+      if (favMaids.size) {
+        btns.push(`<button type="button" class="small ${onlyFavs ? 'fav-active' : ''}" onclick="toggleFavFilter()">${onlyFavs ? `★ 只看收藏（${favMaids.size}）` : `☆ 只看收藏（${favMaids.size}）`}</button>`);
+      }
+      bar.innerHTML = btns.join('');
     }
 
     const EVENT_PALETTE = {
@@ -1036,7 +1600,7 @@
       const end = col(['結束日期', '結束', '截止日期', 'end']);
       const color = col(['顏色', '標記顏色', 'color']);
       const note = col(['備註', '內容', '說明', 'note']);
-      if (title < 0 || start < 0) throw Error('活動分頁需要「活動名稱」和「開始日期」欄位；實際表頭：' + rows[0].join('、'));
+      if (title < 0 || start < 0) throw Error('活動分頁需含「活動名稱」與「開始日期」');
       const output = [];
       for (let i = 1; i < rows.length; i++) {
         const r = rows[i];
@@ -1044,44 +1608,33 @@
         if (!name) continue;
         const a = normalizeEventDate(r[start]);
         const b = normalizeEventDate(end >= 0 && String(r[end] || '').trim() ? r[end] : r[start]);
-        if (!a || !b || b < a) throw Error(`活動分頁第 ${i + 1} 行日期無效（起訖需為有效日期且結束不早於開始）`);
+        if (!a || !b || b < a) throw Error(`活動分頁第 ${i + 1} 行日期無效`);
         const theme = String(color >= 0 ? r[color] || '' : '').trim();
         output.push({ name, start: a, end: b, color: EVENT_PALETTE[theme] ? theme : '粉色', note: String(note >= 0 ? r[note] || '' : '').trim() });
       }
       return output;
     }
 
-    function updateEventStatus(message, kind = 'info') {
+    function updateEventStatus(message) {
       const el = document.getElementById('eventStatus');
-      if (!el) return;
-      const palette = { info: '#946f60', ok: '#4f7b57', warn: '#a45f50' };
-      el.style.color = palette[kind] || palette.info;
-      el.innerHTML = `${escapeHtml(message)} <button type="button" class="small" onclick="syncEvents(true)" style="margin-left:8px">重新同步活動</button>`;
+      if (el) el.textContent = message;
     }
-
     async function syncEvents(force = false) {
       const id = ++eventRequestCounter;
-      updateEventStatus('正在同步活動…');
+      updateEventStatus('活動同步中…');
       try {
         const res = await fetch(force ? '/api/events?fresh=' + Date.now() : '/api/events', { cache: force ? 'no-store' : 'default' });
         if (id !== eventRequestCounter) return;
-        if (res.status === 204) {
-          events = [];
-          updateEventStatus('未設定 EVENT_GID：請在 Cloudflare Workers 環境變數設定活動分頁 gid。', 'warn');
-          renderCalendar();
-          renderDayDetail();
-          return;
-        }
-        if (!res.ok) throw Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 150)}`);
+        if (res.status === 204) { events = []; updateEventStatus('活動未啟用'); render(); return; }
+        if (!res.ok) throw Error(`HTTP ${res.status}`);
         const parsed = parseEventCsv(await res.text());
         if (id !== eventRequestCounter) return;
         events = parsed;
-        updateEventStatus(parsed.length ? `活動同步成功：共 ${parsed.length} 筆；請切換到活動日期所在月份查看。` : '活動分頁已讀取成功，但沒有任何有效活動紀錄。', parsed.length ? 'ok' : 'warn');
-        renderCalendar();
-        renderDayDetail();
+        updateEventStatus(parsed.length ? `活動 ${parsed.length} 筆` : '尚無活動');
+        render();
       } catch (err) {
         if (id !== eventRequestCounter) return;
-        updateEventStatus('活動同步失敗：' + String(err.message || err), 'warn');
+        updateEventStatus('活動讀取失敗');
       }
     }
 
@@ -1102,10 +1655,11 @@
       for (let i = 0; i < totalCells; i++) {
         const d = new Date(year, month, 1 + i - startOffset);
         const s = formatDate(d);
-        const shifts = getShifts(s);
+        const allShifts = getShifts(s);
+        const filteredShifts = shiftFilter === 'ALL' ? allShifts : allShifts.filter(x => x.shift === shiftFilter);
         const dayEvents = eventsOn(s);
         const eventColors = dayEvents.length ? EVENT_PALETTE[dayEvents[0].color] : null;
-        let names = [...new Set(shifts.map(x => x.maid))];
+        let names = [...new Set(filteredShifts.map(x => x.maid))];
         if (onlyFavs) names = names.filter(n => isFav(n));
         names.sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
         let tags = '';
@@ -1118,7 +1672,8 @@
           }).join('');
           if (names.length > 3) tags += `<span class="tag neutral">＋${names.length - 3} 位</span>`;
         } else {
-          tags = `<span class="tag neutral">${onlyFavs && shifts.length ? '無收藏出勤' : '尚無班表'}</span>`;
+          const emptyLabel = allShifts.length ? (onlyFavs ? '無收藏出勤' : `無${shiftFilter}班`) : '尚無班表';
+          tags = `<span class="tag neutral">${escapeHtml(emptyLabel)}</span>`;
         }
         cells.push(`
           <button class="day ${dayEvents.length ? 'has-event' : ''} ${d.getMonth() !== month ? 'out' : ''} ${isClosed(d) ? 'closed' : ''} ${s === selected ? 'selected' : ''}" style="${eventColors ? `--event-bg:${eventColors[0]};--event-border:${eventColors[1]}` : ''}" onclick="chooseDate('${s}')">
@@ -1144,9 +1699,13 @@
         : (isHolidayMode(d) ? '假日班制' : '平日班制');
 
       const actions = document.getElementById('dayModalActions');
-      actions.innerHTML = (!isClosed(d) && !isLoadingSheet && (shifts.length || eventsOn(selected).length))
-        ? `<button type="button" class="small" onclick="exportDayIcs('${selected}')">📅 匯出當日班表 (.ics)</button>`
-        : '';
+      const btns = [`<button type="button" class="small" onclick="copyShareLink('date','${selected}',this)">🔗 複製分享連結</button>`];
+      if (!isClosed(d) && !isLoadingSheet && (shifts.length || eventsOn(selected).length)) {
+        const gcal = googleCalendarUrl(makeDaySummaryEvent(selected));
+        btns.push(`<button type="button" class="small" onclick="exportDayIcs('${selected}')">📅 下載 .ics</button>`);
+        btns.push(`<a class="btn-link small" href="${escapeHtml(gcal)}" target="_blank" rel="noopener noreferrer">🗓️ Google 日曆</a>`);
+      }
+      actions.innerHTML = btns.join('');
 
       if (isClosed(d)) {
         document.getElementById('dayDetail').innerHTML = '<div class="empty">☁ 今天是固定公休日，女僕們也要好好休息 ♡</div>';
@@ -1168,27 +1727,51 @@
       }).join('');
     }
 
+    function getRosterMaids() {
+      const set = new Set();
+      for (const [name, p] of maidProfiles) {
+        if (!p.hidden) set.add(name);
+      }
+      for (const name of data.maids) {
+        if (!isMaidHidden(name)) set.add(name);
+      }
+      return [...set].sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0) || a.localeCompare(b, 'zh-Hant'));
+    }
+
     function renderMaidCards() {
       const cards = document.getElementById('maidCards');
-      if (!data.maids.length) {
-        cards.innerHTML = `<div class="empty">${isLoadingSheet ? '↻ 正在讀取當月女僕名單…' : '本月尚未公布班表。'}</div>`;
+      const roster = getRosterMaids();
+      if (!roster.length) {
+        cards.innerHTML = `<div class="empty">${isLoadingSheet ? '↻ 正在讀取女僕名單…' : '本月尚未公布班表。'}</div>`;
       } else {
-        const sortedMaids = [...data.maids].sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0) || a.localeCompare(b, 'zh-Hant'));
-        cards.innerHTML = sortedMaids.map(n => {
+        cards.innerHTML = roster.map(n => {
           const fav = isFav(n);
           const enc = encodeURIComponent(n);
+          const profile = maidProfiles.get(n);
+          const icon = getMaidIcon(n);
           const count = new Set(data.shifts.filter(x => x.maid === n && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month).map(x => x.date)).size;
           return `
             <div class="maid-card ${fav ? 'is-fav' : ''}" role="button" tabindex="0" onclick="selectMaid('${enc}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectMaid('${enc}');}">
               <button type="button" class="fav-btn ${fav ? 'on' : ''}" onclick="toggleFav('${enc}', event)" aria-label="${fav ? '取消收藏' : '收藏'} ${escapeHtml(n)}" title="${fav ? '取消收藏' : '收藏'}">${fav ? '★' : '☆'}</button>
-              <strong>${fav ? '♥' : '♡'} ${escapeHtml(n)}</strong>
-              <span>本月 ${count} 個出勤日</span>
+              <strong>${escapeHtml(icon)} ${escapeHtml(n)}</strong>
+              ${profile?.animal ? `<span class="maid-sub">${escapeHtml(profile.animal)}</span>` : ''}
+              <span class="maid-sub">本月 ${count} 個出勤日</span>
             </div>
           `;
         }).join('');
       }
 
-      document.getElementById('maidTitle').textContent = selectedMaid ? `${selectedMaid} · ${month + 1}月出勤` : '女僕出勤';
+      const profile = selectedMaid ? maidProfiles.get(selectedMaid) : null;
+      document.getElementById('maidTitle').textContent = selectedMaid ? `${getMaidIcon(selectedMaid)} ${selectedMaid} · ${month + 1}月出勤` : '女僕出勤';
+
+      const profileBar = document.getElementById('maidProfileBar');
+      const pItems = [];
+      if (profile?.animal) pItems.push(`<span class="chip">🐾 ${escapeHtml(profile.animal)}</span>`);
+      if (profile?.ig) {
+        pItems.push(`<a class="btn-link small" href="https://www.instagram.com/${encodeURIComponent(profile.ig)}/" target="_blank" rel="noopener noreferrer">📷 IG @${escapeHtml(profile.ig)}</a>`);
+      }
+      profileBar.innerHTML = pItems.join('');
+
       const detail = document.getElementById('maidDetail');
       const actions = document.getElementById('maidModalActions');
       const rows = data.shifts
@@ -1200,7 +1783,8 @@
         const fav = isFav(selectedMaid);
         actions.innerHTML = `
           <button type="button" class="small ${fav ? 'fav-active' : ''}" onclick="toggleFav('${enc}')">${fav ? '★ 已收藏' : '☆ 加入收藏'}</button>
-          ${rows.length ? `<button type="button" class="small" onclick="exportMaidMonthIcs('${enc}')">📅 匯出本月全部出勤 (.ics)</button>` : ''}
+          <button type="button" class="small" onclick="copyShareLink('maid', decodeURIComponent('${enc}'), this)">🔗 複製分享連結</button>
+          ${rows.length ? `<button type="button" class="small" onclick="exportMaidMonthIcs('${enc}')">📅 匯出本月全部 (.ics)</button>` : ''}
         `;
       } else {
         actions.innerHTML = '';
@@ -1217,12 +1801,14 @@
             const unique = [...new Set(shiftNames)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
             const times = unique.map(n => defs.find(y => y[0] === n)?.[1] || '請確認時段');
             const enc = encodeURIComponent(selectedMaid);
+            const gcal = googleCalendarUrl(makeMaidDayEvent(selectedMaid, date, unique));
             return `
               <div class="personday">
                 <strong>${dateName(date)}</strong>
                 <div class="inline-actions">
                   <span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}</span>
-                  <button type="button" class="small" onclick="exportSingleShiftIcs('${enc}','${date}')" title="匯出此日出勤至行事曆">📅</button>
+                  <button type="button" class="small" onclick="exportSingleShiftIcs('${enc}','${date}')" title="下載 .ics（含 1 小時前提醒）">📅</button>
+                  <a class="btn-link small" href="${escapeHtml(gcal)}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆">🗓️</a>
                   <button type="button" class="small" onclick="closeAllModals();setTab('calendar');chooseDate('${date}')">查看</button>
                 </div>
               </div>
@@ -1231,6 +1817,131 @@
         : '<div class="empty">目前月份沒有已登錄的出勤資料</div>';
     }
 
+    // --- 本月班表賓果 (3×3) ---
+    function bingoStorageKey() { return `${BINGO_PREFIX}${year}-${pad(month + 1)}`; }
+    function loadBingoState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(bingoStorageKey()));
+        if (raw && Array.isArray(raw.cells) && raw.cells.length === 9 && Array.isArray(raw.hits)) return raw;
+      } catch (e) {}
+      return null;
+    }
+    function saveBingoState(state) {
+      try { localStorage.setItem(bingoStorageKey(), JSON.stringify(state)); } catch (e) {}
+    }
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+    function toggleBingoMustFav(encodedName) {
+      const name = decodeURIComponent(encodedName);
+      if (bingoMustFavs.has(name)) {
+        bingoMustFavs.delete(name);
+      } else if (bingoMustFavs.size < 9) {
+        bingoMustFavs.add(name);
+      }
+      renderBingo();
+    }
+    function generateBingoBoard() {
+      const must = [...bingoMustFavs].filter(n => favMaids.has(n)).slice(0, 9);
+      const pool = shuffle(data.maids.filter(n => !must.includes(n) && !isMaidHidden(n)));
+      const cells = [...must];
+      for (const n of pool) {
+        if (cells.length >= 9) break;
+        cells.push(n);
+      }
+      while (cells.length < 9) cells.push('FREE');
+      const finalCells = shuffle(cells);
+      const hits = finalCells.map(c => c === 'FREE');
+      saveBingoState({ cells: finalCells, hits });
+      renderBingo();
+    }
+    function toggleBingoCell(idx) {
+      const state = loadBingoState();
+      if (!state) return;
+      state.hits[idx] = !state.hits[idx];
+      saveBingoState(state);
+      renderBingo();
+    }
+    function renderBingo() {
+      const setupEl = document.getElementById('bingoSetup');
+      const statusEl = document.getElementById('bingoStatus');
+      const gridEl = document.getElementById('bingoGrid');
+      if (!setupEl || !gridEl) return;
+
+      const favList = [...favMaids];
+      // 同步清理已取消收藏的項目
+      for (const n of [...bingoMustFavs]) if (!favMaids.has(n)) bingoMustFavs.delete(n);
+
+      const pickHtml = favList.length
+        ? `<div class="muted hint">勾選必定放入賓果卡的收藏女僕（上限 9 位，已選 <strong>${bingoMustFavs.size} / 9</strong>）：</div>
+           <div class="bingo-fav-picks">${favList.map(n => {
+             const checked = bingoMustFavs.has(n);
+             const disabled = !checked && bingoMustFavs.size >= 9;
+             const enc = encodeURIComponent(n);
+             return `<label class="pick-pill ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}">
+               <input type="checkbox" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} onchange="toggleBingoMustFav('${enc}')">
+               ${escapeHtml(getMaidIcon(n))} ${escapeHtml(n)}
+             </label>`;
+           }).join('')}</div>`
+        : '<div class="muted hint" style="margin-bottom:8px">尚未收藏女僕；可先至「女僕查班」點 ★ 收藏，或直接用本月出勤女僕隨機產生。</div>';
+
+      let state = loadBingoState();
+      if (!state && data.maids.length) {
+        generateBingoBoard();
+        return;
+      }
+
+      setupEl.innerHTML = `
+        ${pickHtml}
+        <div class="inline-actions">
+          <button type="button" class="small active" onclick="generateBingoBoard()">🎲 重新產生 ${month + 1} 月賓果卡</button>
+        </div>
+      `;
+
+      if (!state) {
+        statusEl.innerHTML = '';
+        gridEl.innerHTML = '<div class="empty" style="grid-column:1/-1">等待本月班表載入後即可產生賓果卡。</div>';
+        return;
+      }
+
+      const linesDef = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      const winningCells = new Set();
+      let lineCount = 0;
+      for (const line of linesDef) {
+        if (line.every(i => state.hits[i])) {
+          lineCount++;
+          line.forEach(i => winningCells.add(i));
+        }
+      }
+      const hitCount = state.hits.filter(Boolean).length;
+      statusEl.innerHTML = `
+        <span>${year} 年 ${month + 1} 月進度：已打卡 ${hitCount} / 9 格</span>
+        <span style="color:var(--fav-ink)">${lineCount ? `🎉 恭喜完成 ${lineCount} 條連線！` : '點格子打勾紀錄本月見過的女僕'}</span>
+      `;
+      gridEl.innerHTML = state.cells.map((name, idx) => {
+        const hit = state.hits[idx];
+        const inLine = winningCells.has(idx);
+        const icon = name === 'FREE' ? '🎀' : getMaidIcon(name);
+        return `
+          <button type="button" class="bingo-cell ${hit ? 'hit' : ''} ${inLine ? 'in-line' : ''}" onclick="toggleBingoCell(${idx})">
+            <span class="b-stamp">🐾</span>
+            <span class="b-icon">${escapeHtml(icon)}</span>
+            <span>${escapeHtml(name)}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // --- 狀態與同步 ---
     function showStatus(message, type = 'info') {
       const pub = document.getElementById('publicSyncState');
       const trouble = document.getElementById('syncTroubleshoot');
@@ -1244,6 +1955,21 @@
       }
       if (trouble) trouble.hidden = type !== 'error';
       if (detail && type === 'error') detail.textContent = message.replace(/^無法同步：/, '');
+    }
+
+    function applyInitialDeepLink() {
+      if (initialDeepLinkHandled || !pendingDeepLink) return;
+      initialDeepLinkHandled = true;
+      if (pendingDeepLink.type === 'date') {
+        selected = pendingDeepLink.value;
+        render();
+        openModal('dateModal');
+      } else if (pendingDeepLink.type === 'maid') {
+        selectedMaid = pendingDeepLink.value;
+        currentTab = 'maids';
+        render();
+        openModal('maidModal');
+      }
     }
 
     async function syncSheet(force = false) {
@@ -1270,7 +1996,8 @@
           loadedMonth = key;
           isLoadingSheet = false;
           render();
-          showStatus(`${key} 尚未公布班表（尚無對應分頁）`, 'info');
+          showStatus(`${key} 尚未公布班表`, 'info');
+          applyInitialDeepLink();
           return;
         }
         if (!response.ok) throw Error(`HTTP ${response.status}：${(await response.text()).slice(0, 300)}`);
@@ -1280,7 +2007,7 @@
         if (seq !== syncSequence) return;
         let missing = findMissingRules(imported);
         if (missing.length) {
-          try { await syncShiftRules(true); } catch (err) { console.warn('班別規則重試失敗：', err); }
+          try { await syncShiftRules(true); } catch (err) {}
           if (seq !== syncSequence) return;
           missing = findMissingRules(imported);
         }
@@ -1288,11 +2015,14 @@
         imported.holidays = imported.holidays.filter(x => x.startsWith(key));
         imported.maids = [...new Set(imported.shifts.map(x => x.maid))];
         data = imported;
+        if (key === currentMonthKey) homeData = imported;
         loadedMonth = key;
         isLoadingSheet = false;
         render();
-        const baseMsg = `${key} 班表已同步 · ${data.maids.length} 位女僕 / ${data.shifts.length} 個班次 · ${new Date().toLocaleTimeString('zh-TW')}`;
-        showStatus(missing.length ? baseMsg + '；未設定班次規則：' + missing.join('、') + '（出勤照常顯示，時間待確認）' : baseMsg, missing.length ? 'warn' : 'ok');
+        const timeStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+        const baseMsg = `${key} 班表 · ${data.maids.length} 位女僕 / ${data.shifts.length} 班次 · 更新於 ${timeStr}`;
+        showStatus(missing.length ? baseMsg + '（部分特殊班次時間待確認：' + missing.join('、') + '）' : baseMsg, missing.length ? 'warn' : 'ok');
+        applyInitialDeepLink();
       } catch (err) {
         if (seq !== syncSequence) return;
         isLoadingSheet = false;
@@ -1300,6 +2030,12 @@
         render();
         showStatus('無法同步：' + key + ' ' + err.message, 'error');
       }
+    }
+
+    function refreshAll() {
+      syncSheet(true);
+      syncEvents(true);
+      syncMaidProfiles(true);
     }
 
     function parseCsv(text) {
@@ -1348,10 +2084,10 @@
       const matchColumn = arr => headers.findIndex(h => arr.some(alias => h.toLowerCase() === alias.toLowerCase()));
       const columns = Object.fromEntries(Object.entries(aliases).map(([name, arr]) => [name, matchColumn(arr)]));
       if (columns.date < 0 || columns.maid < 0 || columns.shift < 0) {
-        throw Error('CSV 必須含「日期、女僕、班別」三個欄位。實際表頭：' + (rows[0].map(x => JSON.stringify(x)).join('、') || '（空白）'));
+        throw Error('CSV 必須含「日期、女僕、班別」三個欄位');
       }
       const used = [columns.date, columns.maid, columns.shift, columns.holiday].filter(n => n >= 0);
-      if (new Set(used).size !== used.length) throw Error('CSV 表頭對應到重複欄位，請檢查第一列');
+      if (new Set(used).size !== used.length) throw Error('CSV 表頭對應到重複欄位');
       const output = { maids: [], shifts: [], holidays: [] }, seen = new Set(), holidayFlags = new Map();
 
       function normalizeSheetDate(input) {
@@ -1380,7 +2116,7 @@
         const holiday = columns.holiday >= 0 ? String(r[columns.holiday] ?? '').trim() : '';
         if (!rawDate && !maid && !shift && !holiday) continue;
         const date = normalizeSheetDate(rawDate);
-        if (rawDate && date === null) throw Error(`第 ${i + 1} 行日期「${rawDate}」無法辨識；請使用 YYYY-MM-DD、YYYY/MM/DD 或 MM/DD/YYYY`);
+        if (rawDate && date === null) throw Error(`第 ${i + 1} 行日期「${rawDate}」無法辨識`);
         if (maid && !output.maids.includes(maid)) output.maids.push(maid);
         if (holiday && !['是', '否'].includes(holiday)) throw Error(`第 ${i + 1} 行「假日班制」只能填是或否`);
         if (holiday && !date) throw Error(`第 ${i + 1} 行缺少日期`);
@@ -1394,7 +2130,7 @@
         if (shift) {
           if (!date || !maid) throw Error(`第 ${i + 1} 行排班缺少日期或女僕`);
           const parts = shift.replace(/\s/g, '').split(/[+＋]/);
-          if (parts.some(x => !x) || !parts.length || new Set(parts).size !== parts.length) throw Error(`第 ${i + 1} 行班別格式錯誤，請用 + 連接不同班別`);
+          if (parts.some(x => !x) || !parts.length || new Set(parts).size !== parts.length) throw Error(`第 ${i + 1} 行班別格式錯誤`);
           if (isClosed(parseDate(date))) throw Error(`第 ${i + 1} 行週三禁止排班`);
           for (const part of parts) {
             const key = [date, maid, part].join('|');
@@ -1433,12 +2169,16 @@
       lastFocusSync = now;
       syncSheet();
       syncEvents();
+      syncMaidProfiles();
     });
-    setInterval(() => { syncSheet(); syncEvents(); }, 5 * 60 * 1000);
+    setInterval(() => { syncSheet(); syncEvents(); syncMaidProfiles(); }, 5 * 60 * 1000);
+    setInterval(() => { renderCountdown(); }, 60 * 1000);
 
+    initTheme();
     render();
     syncSheet();
     syncEvents();
+    syncMaidProfiles();
   </script>
 </body>
 </html>
