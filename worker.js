@@ -132,6 +132,20 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/maids') {
+      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
+      const gid = String(env.MAID_GID || '').trim();
+      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
+      try {
+        const csv = await readCsv(pubId, gid, bypassCache);
+        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
+          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
+        }));
+      } catch (err) {
+        return withSecurityHeaders(new Response('女僕檔案讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
+      }
+    }
+
     if (url.pathname === '/api/sheet' || url.pathname === '/api/months') {
       if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
       try {
