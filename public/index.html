@@ -14,6 +14,9 @@
       --line:#b78f82;
       --line-light:#d4beb5;
       --shadow:0 16px 40px rgba(107,78,67,.12);
+      --fav-bg:#fae3ec;
+      --fav-border:#d48da8;
+      --fav-ink:#8c4260;
     }
     *{box-sizing:border-box}
     html,body{margin:0;padding:0}
@@ -194,6 +197,12 @@
       color:#fff;
       border-color:#9b7567;
     }
+    .fav-active{
+      background:var(--fav-bg);
+      color:var(--fav-ink);
+      border-color:var(--fav-border);
+      font-weight:700;
+    }
     .small{font-size:12px;padding:7px 10px;border-radius:10px}
 
     .card{
@@ -213,6 +222,7 @@
       flex-wrap:wrap;
     }
     .card-title h2{margin:0;font-size:20px}
+    .card-title-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     .muted{color:var(--ink-soft)}
     .hint{font-size:13px}
 
@@ -279,6 +289,7 @@
     }
     .tag.alt{background:#efe6dd}
     .tag.neutral{background:#eee9e4;color:#8d827d}
+    .tag.fav{background:var(--fav-bg);color:var(--fav-ink);border:1px solid var(--fav-border);font-weight:700}
 
     .calendar-scroll .day.has-event{
       background:var(--event-bg,#f6e5dc);
@@ -345,6 +356,12 @@
       font-size:13px;
       border:1px solid #eedfd5;
     }
+    .chip.fav{
+      background:var(--fav-bg);
+      color:var(--fav-ink);
+      border-color:var(--fav-border);
+      font-weight:700;
+    }
     .empty{
       padding:22px 10px;
       text-align:center;
@@ -358,15 +375,43 @@
       gap:12px;
     }
     .maid-card{
+      position:relative;
       width:100%;
       text-align:left;
-      padding:16px;
+      padding:16px 42px 16px 16px;
       border-radius:18px;
       border:1.5px solid #ead9cf;
       background:linear-gradient(180deg,#fffefb,#f8f1eb);
+      cursor:pointer;
+    }
+    .maid-card.is-fav{
+      border-color:var(--fav-border);
+      background:linear-gradient(180deg,#fff9fb,#fceef3);
     }
     .maid-card strong{display:block;font-size:20px;margin-bottom:4px}
     .maid-card span{font-size:13px;color:var(--ink-soft)}
+    .fav-btn{
+      position:absolute;
+      top:10px;
+      right:10px;
+      width:34px;
+      height:34px;
+      padding:0;
+      border-radius:50%;
+      display:grid;
+      place-items:center;
+      font-size:16px;
+      line-height:1;
+      background:#fff;
+      border:1px solid #e6d6cb;
+      color:#bfa396;
+      box-shadow:none;
+    }
+    .fav-btn.on{
+      background:var(--fav-bg);
+      border-color:var(--fav-border);
+      color:var(--fav-ink);
+    }
     .persondays{display:grid;gap:10px}
     .personday{
       display:flex;
@@ -380,6 +425,12 @@
       flex-wrap:wrap;
     }
 
+    .modal-actions{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-bottom:14px;
+    }
     .note{
       padding:12px 14px;
       border-radius:14px;
@@ -472,7 +523,7 @@
       .chips{gap:5px}
       .chip{font-size:12px}
       .maids{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:9px}
-      .maid-card{padding:12px;min-height:75px}
+      .maid-card{padding:12px 38px 12px 12px;min-height:75px}
       .maid-card strong{font-size:19px}
       .personday{padding:10px;align-items:flex-start}
       .personday .inline-actions{width:100%;justify-content:space-between}
@@ -513,7 +564,7 @@
     </section>
 
     <div class="menu-ribbon">MENU</div>
-    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份會自動讀取對應的 Google 試算表分頁。週三固定公休；平假日班別與特殊班次由 Google 試算表的「班別規則」集中管理，國定假日自動切換假日班制。</p>
+    <p class="welcome-note">可依日期與女僕查詢出勤，切換月份會自動讀取對應的 Google 試算表分頁。週三固定公休；平假日班別與特殊班次由 Google 試算表的「班別規則」集中管理，特殊假日依試算表設定切換。</p>
 
     <div class="toolbar">
       <div class="tabs">
@@ -532,7 +583,10 @@
       <div class="card">
         <div class="card-title">
           <h2>✦ 月曆查班</h2>
-          <span class="muted hint">點日期查看當天班次，手機可左右滑動月曆｜週三公休</span>
+          <div class="card-title-right">
+            <button id="favFilterBtn" type="button" class="small hidden" onclick="toggleFavFilter()">☆ 只看收藏</button>
+            <span class="muted hint">點日期查看當天班次，手機可左右滑動月曆｜週三公休</span>
+          </div>
         </div>
         <div id="eventStatus" class="event-inline-status" role="status" aria-live="polite">正在讀取活動資料…</div>
         <div class="calendar-scroll" role="region" aria-label="可左右滑動的月份月曆" tabindex="0">
@@ -544,7 +598,10 @@
 
     <section id="maidsPage" class="hidden">
       <div class="card">
-        <div class="card-title"><h2>♡ 選擇女僕</h2><span class="muted hint">點選女僕，彈出本月出勤日</span></div>
+        <div class="card-title">
+          <h2>♡ 選擇女僕</h2>
+          <span class="muted hint">點選卡片看本月出勤，點右上角 ★ 收藏常看的女僕</span>
+        </div>
         <div id="maidCards" class="maids"></div>
       </div>
     </section>
@@ -559,6 +616,7 @@
           </div>
           <button type="button" class="modal-close" onclick="closeModal('dateModal')" aria-label="關閉當日班表">✕</button>
         </div>
+        <div id="dayModalActions" class="modal-actions"></div>
         <div id="dayEvents"></div>
         <div id="dayDetail" class="detail-list"></div>
         <div id="shiftRuleNote" class="note" style="margin-top:14px"></div>
@@ -574,6 +632,7 @@
           </div>
           <button type="button" class="modal-close" onclick="closeModal('maidModal')" aria-label="關閉女僕出勤視窗">✕</button>
         </div>
+        <div id="maidModalActions" class="modal-actions"></div>
         <div id="maidDetail" class="persondays"></div>
       </div>
     </dialog>
@@ -591,6 +650,7 @@
   </main>
 
   <script>
+    const FAV_KEY = 'mofu-fav-maids-v1';
     const weekdays = ['日','一','二','三','四','五','六'];
     const pad = n => String(n).padStart(2, '0');
     const today = new Date();
@@ -608,47 +668,44 @@
     let eventRequestCounter = 0;
     let shiftRules = null;
     let shiftRulesPromise = null;
+    let onlyFavs = false;
+    let favMaids = loadFavMaids();
+
+    function loadFavMaids() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(FAV_KEY));
+        if (Array.isArray(arr)) return new Set(arr.map(String));
+      } catch (e) {}
+      return new Set();
+    }
+    function saveFavMaids() {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify([...favMaids])); } catch (e) {}
+    }
+    function isFav(name) { return favMaids.has(name); }
+    function toggleFav(encodedName, ev) {
+      if (ev) ev.stopPropagation();
+      const name = decodeURIComponent(encodedName);
+      if (favMaids.has(name)) favMaids.delete(name);
+      else favMaids.add(name);
+      if (!favMaids.size) onlyFavs = false;
+      saveFavMaids();
+      render();
+    }
+    function toggleFavFilter() {
+      onlyFavs = !onlyFavs;
+      render();
+    }
 
     function formatDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function parseDate(s) { return new Date(s + 'T12:00:00'); }
     function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
     function isClosed(d) { return d.getDay() === 3; }
-
-    // 2026–2027 台灣國定假日（若補假有調整，可透過試算表「假日班制=是」補充）
-    const OFFICIAL_HOLIDAYS = {
-      // 2026
-      '2026-01-01': '元旦',
-      '2026-02-16': '春節連假', '2026-02-17': '農曆初一', '2026-02-18': '農曆初二',
-      '2026-02-19': '春節連假', '2026-02-20': '春節連假',
-      '2026-02-27': '和平紀念日補假',
-      '2026-04-03': '兒童節補假', '2026-04-06': '清明節補假',
-      '2026-05-01': '勞動節',
-      '2026-06-19': '端午節',
-      '2026-09-25': '中秋節', '2026-09-28': '教師節',
-      '2026-10-09': '國慶日補假', '2026-10-26': '臺灣光復節補假',
-      '2026-12-25': '行憲紀念日',
-      // 2027
-      '2027-01-01': '元旦',
-      '2027-02-05': '農曆除夕', '2027-02-06': '農曆初一', '2027-02-07': '農曆初二',
-      '2027-02-08': '農曆初三', '2027-02-09': '春節補假', '2027-02-10': '春節補假',
-      '2027-02-28': '和平紀念日', '2027-03-01': '和平紀念日補假',
-      '2027-04-04': '兒童節', '2027-04-05': '清明節', '2027-04-06': '兒童節補假',
-      '2027-05-01': '勞動節',
-      '2027-06-09': '端午節',
-      '2027-09-15': '中秋節', '2027-09-28': '教師節',
-      '2027-10-10': '國慶日', '2027-10-11': '國慶日補假',
-      '2027-10-25': '臺灣光復節',
-      '2027-12-25': '行憲紀念日'
-    };
-
-    function officialHolidayName(d) { return OFFICIAL_HOLIDAYS[formatDate(d)] || ''; }
-    function isHolidayMode(d) { return isWeekend(d) || !!officialHolidayName(d) || data.holidays.includes(formatDate(d)); }
+    function isHolidayMode(d) { return isWeekend(d) || data.holidays.includes(formatDate(d)); }
     function calendarDayType(d) {
       if (isClosed(d)) return '公休';
-      if (officialHolidayName(d)) return '國定假日';
       if (isWeekend(d)) return '週末';
-      if (data.holidays.includes(formatDate(d))) return '特殊假日';
+      if (data.holidays.includes(formatDate(d))) return '假日';
       return '平日';
     }
 
@@ -693,6 +750,121 @@
       return rank < 0 ? 999 : rank;
     }
 
+    // --- .ics 行事曆匯出工具 ---
+    function icsEscape(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+    }
+    function toIcsUtc(dateStr, minutesFromMidnight) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const utc = new Date(Date.UTC(y, m - 1, d, 0, minutesFromMidnight) - 8 * 3600000);
+      return `${utc.getUTCFullYear()}${pad(utc.getUTCMonth() + 1)}${pad(utc.getUTCDate())}T${pad(utc.getUTCHours())}${pad(utc.getUTCMinutes())}00Z`;
+    }
+    function nextDateYmd(dateStr) {
+      const d = parseDate(dateStr);
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    }
+    function buildIcs(vevents) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//MOFU Maid Cafe//Schedule//ZH',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH'
+      ];
+      for (const ev of vevents) {
+        lines.push('BEGIN:VEVENT');
+        lines.push(`UID:${ev.uid}@mofu-schedule`);
+        lines.push(`DTSTAMP:${stamp}`);
+        if (ev.allDay) {
+          lines.push(`DTSTART;VALUE=DATE:${ev.date.replace(/-/g, '')}`);
+          lines.push(`DTEND;VALUE=DATE:${nextDateYmd(ev.date)}`);
+        } else {
+          lines.push(`DTSTART:${toIcsUtc(ev.date, ev.begin)}`);
+          lines.push(`DTEND:${toIcsUtc(ev.date, ev.finish)}`);
+        }
+        lines.push(`SUMMARY:${icsEscape(ev.summary)}`);
+        if (ev.description) lines.push(`DESCRIPTION:${icsEscape(ev.description)}`);
+        lines.push('LOCATION:沫芙 MOFU 女僕咖啡廳');
+        lines.push('END:VEVENT');
+      }
+      lines.push('END:VCALENDAR');
+      return lines.join('\r\n') + '\r\n';
+    }
+    function downloadIcs(filename, vevents) {
+      if (!vevents.length) return;
+      const blob = new Blob([buildIcs(vevents)], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function makeMaidDayEvent(maid, date, shiftCodes) {
+      const rules = getShiftRuleEntries(parseDate(date));
+      const unique = [...new Set(shiftCodes)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
+      const matched = unique.map(code => rules.find(r => r.code === code)).filter(Boolean);
+      const timeDesc = unique.map(code => {
+        const r = rules.find(x => x.code === code);
+        return `${code}班 ${r ? formatShiftTime(r) : '時間待確認'}`;
+      }).join('\n');
+      const dayEvs = eventsOn(date);
+      const evDesc = dayEvs.length ? '\n\n當日活動：\n' + dayEvs.map(e => `• ${e.name}`).join('\n') : '';
+      const base = {
+        uid: `${date}-${encodeURIComponent(maid)}`,
+        date,
+        summary: `🎀 MOFU｜${maid}（${unique.join('+')}班）`,
+        description: `女僕：${maid}\n班別：\n${timeDesc}${evDesc}`
+      };
+      if (matched.length) {
+        return { ...base, allDay: false, begin: Math.min(...matched.map(r => r.begin)), finish: Math.max(...matched.map(r => r.finish)) };
+      }
+      return { ...base, allDay: true };
+    }
+    function exportSingleShiftIcs(encodedName, dateStr) {
+      const maid = decodeURIComponent(encodedName);
+      const codes = data.shifts.filter(x => x.maid === maid && x.date === dateStr).map(x => x.shift);
+      if (!codes.length) return;
+      downloadIcs(`MOFU_${maid}_${dateStr}.ics`, [makeMaidDayEvent(maid, dateStr, codes)]);
+    }
+    function exportMaidMonthIcs(encodedName) {
+      const maid = decodeURIComponent(encodedName);
+      const rows = data.shifts
+        .filter(x => x.maid === maid && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const grouped = new Map();
+      for (const rec of rows) {
+        if (!grouped.has(rec.date)) grouped.set(rec.date, []);
+        grouped.get(rec.date).push(rec.shift);
+      }
+      const vevents = [...grouped].map(([date, codes]) => makeMaidDayEvent(maid, date, codes));
+      downloadIcs(`MOFU_${maid}_${year}-${pad(month + 1)}.ics`, vevents);
+    }
+    function exportDayIcs(dateStr) {
+      const d = parseDate(dateStr);
+      if (isClosed(d)) return;
+      const defs = getShiftDefs(d);
+      const shifts = getShifts(dateStr);
+      const dayEvs = eventsOn(dateStr);
+      const lines = [];
+      if (dayEvs.length) {
+        lines.push('【當日活動】');
+        for (const e of dayEvs) lines.push(`• ${e.name}${e.note ? '：' + e.note : ''}`);
+        lines.push('');
+      }
+      lines.push('【出勤名單】');
+      for (const [key, time] of defs) {
+        const names = shifts.filter(x => x.shift === key).map(x => x.maid);
+        lines.push(`${key}班 (${time})：${names.length ? names.join('、') : '尚未公布'}`);
+      }
+      const rules = getShiftRuleEntries(d);
+      const ev = rules.length
+        ? { uid: `day-${dateStr}`, date: dateStr, allDay: false, begin: Math.min(...rules.map(r => r.begin)), finish: Math.max(...rules.map(r => r.finish)), summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') }
+        : { uid: `day-${dateStr}`, date: dateStr, allDay: true, summary: `🎀 MOFU 沫芙出勤表（${dateName(dateStr)}）`, description: lines.join('\n') };
+      downloadIcs(`MOFU_班表_${dateStr}.ics`, [ev]);
+    }
+
     function renderShiftRuleNote() {
       const el = document.getElementById('shiftRuleNote');
       if (!el) return;
@@ -704,7 +876,7 @@
         .join('、');
       const weekdayText = summarize('平日');
       const holidayText = summarize('假日');
-      el.innerHTML = `${weekdayText ? `平日：${escapeHtml(weekdayText)}<br>` : ''}${holidayText ? `假日：${escapeHtml(holidayText)}<br>` : ''}每週三固定公休，國定假日自動切換假日班制。`;
+      el.innerHTML = `${weekdayText ? `平日：${escapeHtml(weekdayText)}<br>` : ''}${holidayText ? `假日：${escapeHtml(holidayText)}<br>` : ''}每週三固定公休。`;
     }
 
     function parseShiftRulesCsv(raw) {
@@ -822,6 +994,12 @@
         document.getElementById('tab' + tab[0].toUpperCase() + tab.slice(1)).classList.toggle('active', currentTab === tab);
       });
       document.getElementById('monthLabel').textContent = `${year} 年 ${month + 1} 月`;
+      const favBtn = document.getElementById('favFilterBtn');
+      if (favBtn) {
+        favBtn.classList.toggle('hidden', favMaids.size === 0);
+        favBtn.classList.toggle('fav-active', onlyFavs);
+        favBtn.textContent = onlyFavs ? `★ 只看收藏（${favMaids.size}）` : `☆ 只看收藏（${favMaids.size}）`;
+      }
       renderCalendar();
       renderDayDetail();
       renderMaidCards();
@@ -925,15 +1103,20 @@
         const shifts = getShifts(s);
         const dayEvents = eventsOn(s);
         const eventColors = dayEvents.length ? EVENT_PALETTE[dayEvents[0].color] : null;
-        const names = [...new Set(shifts.map(x => x.maid))];
+        let names = [...new Set(shifts.map(x => x.maid))];
+        if (onlyFavs) names = names.filter(n => isFav(n));
+        names.sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
         let tags = '';
         if (isClosed(d)) {
           tags = '<span class="tag neutral">固定公休</span>';
         } else if (names.length) {
-          tags = names.slice(0, 3).map((n, idx) => `<span class="tag ${idx % 2 ? 'alt' : ''}">${escapeHtml(n)}</span>`).join('');
+          tags = names.slice(0, 3).map((n, idx) => {
+            const fav = isFav(n);
+            return `<span class="tag ${fav ? 'fav' : (idx % 2 ? 'alt' : '')}">${fav ? '★ ' : ''}${escapeHtml(n)}</span>`;
+          }).join('');
           if (names.length > 3) tags += `<span class="tag neutral">＋${names.length - 3} 位</span>`;
         } else {
-          tags = '<span class="tag neutral">尚無班表</span>';
+          tags = `<span class="tag neutral">${onlyFavs && shifts.length ? '無收藏出勤' : '尚無班表'}</span>`;
         }
         cells.push(`
           <button class="day ${dayEvents.length ? 'has-event' : ''} ${d.getMonth() !== month ? 'out' : ''} ${isClosed(d) ? 'closed' : ''} ${s === selected ? 'selected' : ''}" style="${eventColors ? `--event-bg:${eventColors[0]};--event-border:${eventColors[1]}` : ''}" onclick="chooseDate('${s}')">
@@ -956,7 +1139,13 @@
       document.getElementById('dateTitle').textContent = `${dateName(selected)} · 出勤名單`;
       document.getElementById('dateType').textContent = isClosed(d)
         ? '週三固定公休'
-        : (officialHolidayName(d) ? officialHolidayName(d) + ' · 假日班制' : (isHolidayMode(d) ? '假日班制' : '平日班制'));
+        : (isHolidayMode(d) ? '假日班制' : '平日班制');
+
+      const actions = document.getElementById('dayModalActions');
+      actions.innerHTML = (!isClosed(d) && !isLoadingSheet && (shifts.length || eventsOn(selected).length))
+        ? `<button type="button" class="small" onclick="exportDayIcs('${selected}')">📅 匯出當日班表 (.ics)</button>`
+        : '';
+
       if (isClosed(d)) {
         document.getElementById('dayDetail').innerHTML = '<div class="empty">☁ 今天是固定公休日，女僕們也要好好休息 ♡</div>';
         return;
@@ -966,11 +1155,12 @@
         return;
       }
       document.getElementById('dayDetail').innerHTML = defs.map(([key, time]) => {
-        const names = shifts.filter(x => x.shift === key).map(x => x.maid);
+        const names = shifts.filter(x => x.shift === key).map(x => x.maid)
+          .sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
         return `
           <div class="shift-row">
             <div class="clock">${escapeHtml(key)}班<span>${escapeHtml(time)}</span></div>
-            <div class="chips">${names.length ? names.map(n => `<span class="chip">${escapeHtml(n)}</span>`).join('') : '<span class="muted hint">尚未公布</span>'}</div>
+            <div class="chips">${names.length ? names.map(n => `<span class="chip ${isFav(n) ? 'fav' : ''}">${isFav(n) ? '★ ' : ''}${escapeHtml(n)}</span>`).join('') : '<span class="muted hint">尚未公布</span>'}</div>
           </div>
         `;
       }).join('');
@@ -981,17 +1171,39 @@
       if (!data.maids.length) {
         cards.innerHTML = `<div class="empty">${isLoadingSheet ? '↻ 正在讀取當月女僕名單…' : '本月尚未公布班表。'}</div>`;
       } else {
-        cards.innerHTML = data.maids.map(n => {
+        const sortedMaids = [...data.maids].sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0) || a.localeCompare(b, 'zh-Hant'));
+        cards.innerHTML = sortedMaids.map(n => {
+          const fav = isFav(n);
+          const enc = encodeURIComponent(n);
           const count = new Set(data.shifts.filter(x => x.maid === n && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month).map(x => x.date)).size;
-          return `<button class="maid-card" onclick="selectMaid('${encodeURIComponent(n)}')"><strong>♡ ${escapeHtml(n)}</strong><span>本月 ${count} 個出勤日</span></button>`;
+          return `
+            <div class="maid-card ${fav ? 'is-fav' : ''}" role="button" tabindex="0" onclick="selectMaid('${enc}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectMaid('${enc}');}">
+              <button type="button" class="fav-btn ${fav ? 'on' : ''}" onclick="toggleFav('${enc}', event)" aria-label="${fav ? '取消收藏' : '收藏'} ${escapeHtml(n)}" title="${fav ? '取消收藏' : '收藏'}">${fav ? '★' : '☆'}</button>
+              <strong>${fav ? '♥' : '♡'} ${escapeHtml(n)}</strong>
+              <span>本月 ${count} 個出勤日</span>
+            </div>
+          `;
         }).join('');
       }
 
       document.getElementById('maidTitle').textContent = selectedMaid ? `${selectedMaid} · ${month + 1}月出勤` : '女僕出勤';
       const detail = document.getElementById('maidDetail');
+      const actions = document.getElementById('maidModalActions');
       const rows = data.shifts
         .filter(x => x.maid === selectedMaid && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month)
         .sort((a, b) => a.date.localeCompare(b.date) || shiftRank(a.date, a.shift) - shiftRank(b.date, b.shift));
+
+      if (selectedMaid) {
+        const enc = encodeURIComponent(selectedMaid);
+        const fav = isFav(selectedMaid);
+        actions.innerHTML = `
+          <button type="button" class="small ${fav ? 'fav-active' : ''}" onclick="toggleFav('${enc}')">${fav ? '★ 已收藏' : '☆ 加入收藏'}</button>
+          ${rows.length ? `<button type="button" class="small" onclick="exportMaidMonthIcs('${enc}')">📅 匯出本月全部出勤 (.ics)</button>` : ''}
+        `;
+      } else {
+        actions.innerHTML = '';
+      }
+
       const grouped = new Map();
       for (const rec of rows) {
         if (!grouped.has(rec.date)) grouped.set(rec.date, []);
@@ -1002,7 +1214,17 @@
             const defs = getShiftDefs(parseDate(date));
             const unique = [...new Set(shiftNames)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
             const times = unique.map(n => defs.find(y => y[0] === n)?.[1] || '請確認時段');
-            return `<div class="personday"><strong>${dateName(date)}</strong><div class="inline-actions"><span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}</span><button class="small" onclick="closeAllModals();setTab('calendar');chooseDate('${date}')">查看</button></div></div>`;
+            const enc = encodeURIComponent(selectedMaid);
+            return `
+              <div class="personday">
+                <strong>${dateName(date)}</strong>
+                <div class="inline-actions">
+                  <span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}</span>
+                  <button type="button" class="small" onclick="exportSingleShiftIcs('${enc}','${date}')" title="匯出此日出勤至行事曆">📅</button>
+                  <button type="button" class="small" onclick="closeAllModals();setTab('calendar');chooseDate('${date}')">查看</button>
+                </div>
+              </div>
+            `;
           }).join('')
         : '<div class="empty">目前月份沒有已登錄的出勤資料</div>';
     }
@@ -1188,7 +1410,7 @@
       for (const rec of roster.shifts) {
         const d = parseDate(rec.date);
         if (isClosed(d)) continue;
-        const holiday = isWeekend(d) || !!officialHolidayName(d) || roster.holidays.includes(rec.date);
+        const holiday = isWeekend(d) || roster.holidays.includes(rec.date);
         const base = holiday ? '假日' : '平日';
         const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
         const matching = source.filter(r => r.scope === base || r.scope === '每日' || (r.scope === '指定日期' && rec.date >= r.start && rec.date <= r.end));
@@ -1197,7 +1419,6 @@
       return [...missing];
     }
 
-    // 視窗重新聚焦時，距離上次同步超過 30 秒才重新讀取；背景每 5 分鐘自動更新。
     window.addEventListener('focus', () => {
       const now = Date.now();
       if (now - lastFocusSync < 30 * 1000) return;
