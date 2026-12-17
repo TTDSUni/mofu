@@ -5,18 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="version" content="2.0.0">
   <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、活動日曆、行事曆匯出與本月班表賓果。">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
-  <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數與一鍵加入手機行事曆。">
-  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png">
-
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <link rel="canonical" href="https://mofumaidcafe-unimade.com/">
+  <meta property="og:type" content="website">
   <meta property="og:url" content="https://mofumaidcafe-unimade.com/">
+  <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
+  <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數與一鍵加入手機行事曆。">
   <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -921,6 +915,7 @@
           <h2>♡ 女僕一覽</h2>
           <span class="muted hint">點選卡片看本月出勤與 IG，點右上角 ★ 收藏主推</span>
         </div>
+        <div id="maidSortBar" class="filter-bar"></div>
         <div id="maidCards" class="maids"></div>
       </div>
     </section>
@@ -1007,6 +1002,7 @@
 
     let onlyFavs = false;
     let shiftFilter = 'ALL';
+    let maidSort = 'shifts'; // 'shifts' = 依本月出勤, 'name' = 依名字
     let favMaids = loadFavMaids();
     let bingoMustFavs = new Set([...favMaids].slice(0, 9));
     let initialDeepLinkHandled = false;
@@ -1088,6 +1084,7 @@
     }
     function toggleFavFilter() { onlyFavs = !onlyFavs; render(); }
     function setShiftFilter(code) { shiftFilter = code; render(); }
+    function setMaidSort(mode) { maidSort = mode; renderMaidCards(); }
 
     function formatDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
     function parseDate(s) { return new Date(s + 'T12:00:00'); }
@@ -1792,6 +1789,14 @@
       }).join('');
     }
 
+    function getMaidMonthDays(name) {
+      return new Set(
+        data.shifts
+          .filter(x => x.maid === name && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month)
+          .map(x => x.date)
+      ).size;
+    }
+
     function getRosterMaids() {
       const set = new Set();
       for (const [name, p] of maidProfiles) {
@@ -1800,10 +1805,26 @@
       for (const name of data.maids) {
         if (!isMaidHidden(name)) set.add(name);
       }
-      return [...set].sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0) || a.localeCompare(b, 'zh-Hant'));
+      return [...set].sort((a, b) => {
+        const favDiff = (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0);
+        if (favDiff) return favDiff;
+        if (maidSort === 'shifts') {
+          const dayDiff = getMaidMonthDays(b) - getMaidMonthDays(a);
+          if (dayDiff) return dayDiff;
+        }
+        return a.localeCompare(b, 'zh-Hant');
+      });
     }
 
     function renderMaidCards() {
+      const sortBar = document.getElementById('maidSortBar');
+      if (sortBar) {
+        sortBar.innerHTML = `
+          <button type="button" class="small ${maidSort === 'shifts' ? 'active' : ''}" onclick="setMaidSort('shifts')">📅 依本月出勤</button>
+          <button type="button" class="small ${maidSort === 'name' ? 'active' : ''}" onclick="setMaidSort('name')">🔤 依名字排序</button>
+        `;
+      }
+
       const cards = document.getElementById('maidCards');
       const roster = getRosterMaids();
       if (!roster.length) {
@@ -1814,7 +1835,7 @@
           const enc = encodeURIComponent(n);
           const profile = maidProfiles.get(n);
           const icon = getMaidIcon(n);
-          const count = new Set(data.shifts.filter(x => x.maid === n && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month).map(x => x.date)).size;
+          const count = getMaidMonthDays(n);
           return `
             <div class="maid-card ${fav ? 'is-fav' : ''}" role="button" tabindex="0" onclick="selectMaid('${enc}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectMaid('${enc}');}">
               <button type="button" class="fav-btn ${fav ? 'on' : ''}" onclick="toggleFav('${enc}', event)" aria-label="${fav ? '取消收藏' : '收藏'} ${escapeHtml(n)}" title="${fav ? '取消收藏' : '收藏'}">${fav ? '★' : '☆'}</button>
