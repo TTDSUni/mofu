@@ -8,6 +8,12 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
   <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數與一鍵加入手機行事曆。">
+  <meta property="og:image" content="https://mofumaid.unimade.workers.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://mofumaid.unimade.workers.dev/og-image.png">
+
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <style>
     :root{
@@ -963,13 +969,13 @@
     let isLoadingSheet = false;
     let lastFocusSync = 0;
     let data = { maids: [], shifts: [], holidays: [] };
-    let homeData = null; // 保留當月資料供今日/明日快捷與推活倒數使用
+    let homeData = null;
     let events = [];
     let eventRequestCounter = 0;
     let shiftRules = null;
     let shiftRulesPromise = null;
-    let maidProfiles = new Map(); // name -> { name, animal, icon, ig, hidden }
-    let maidRequestCounter = 0;
+    let maidProfiles = new Map();
+    let maidProfilesPromise = null;
 
     let onlyFavs = false;
     let shiftFilter = 'ALL';
@@ -1106,13 +1112,40 @@
       return rank < 0 ? 999 : rank;
     }
 
-    // --- 女僕檔案 (/api/maids) ---
+    // --- 女僕檔案與名字正規化 (/api/maids) ---
     function normalizeIgHandle(raw) {
       const v = String(raw || '').trim();
       if (!v) return '';
       const urlMatch = v.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
       const handle = (urlMatch ? urlMatch[1] : v.replace(/^@+/, '')).trim();
       return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? handle : '';
+    }
+    function normalizeMaidName(raw) {
+      const text = String(raw || '').trim();
+      if (!text || !maidProfiles.size) return text;
+      if (maidProfiles.has(text)) return text;
+      const lower = text.toLowerCase();
+      // 依名字長度由長到短比對，避免短名字誤吞長名字（如「要」誤配到「小要」）
+      const names = [...maidProfiles.keys()].sort((a, b) => b.length - a.length);
+      for (const name of names) {
+        if (text.includes(name) || lower.includes(name.toLowerCase())) return name;
+      }
+      return text;
+    }
+    function reapplyMaidNormalization(dataset) {
+      if (!dataset || !Array.isArray(dataset.shifts)) return;
+      const seen = new Set();
+      const deduped = [];
+      for (const rec of dataset.shifts) {
+        const raw = rec.rawMaid ?? rec.maid;
+        const norm = normalizeMaidName(raw);
+        const key = [rec.date, norm, rec.shift].join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        deduped.push({ ...rec, rawMaid: raw, maid: norm });
+      }
+      dataset.shifts = deduped;
+      dataset.maids = [...new Set(deduped.map(x => x.maid))];
     }
     function parseMaidProfilesCsv(raw) {
       const rows = parseCsv(raw);
@@ -1143,18 +1176,22 @@
       return map;
     }
     async function syncMaidProfiles(force = false) {
-      const id = ++maidRequestCounter;
-      try {
-        const res = await fetch(force ? '/api/maids?fresh=' + Date.now() : '/api/maids', { cache: force ? 'no-store' : 'default' });
-        if (id !== maidRequestCounter) return;
-        if (res.status === 204) { maidProfiles = new Map(); render(); return; }
+      if (!force && maidProfilesPromise) return maidProfilesPromise;
+      const endpoint = force ? '/api/maids?fresh=' + Date.now() : '/api/maids';
+      maidProfilesPromise = (async () => {
+        const res = await fetch(endpoint, { cache: force ? 'no-store' : 'default' });
+        if (res.status === 204) { maidProfiles = new Map(); return; }
         if (!res.ok) throw Error(`HTTP ${res.status}`);
         maidProfiles = parseMaidProfilesCsv(await res.text());
-        if (id !== maidRequestCounter) return;
+        reapplyMaidNormalization(data);
+        if (homeData && homeData !== data) reapplyMaidNormalization(homeData);
         render();
-      } catch (err) {
+      })().catch(err => {
         console.warn('女僕檔案讀取失敗（不影響班表顯示）：', err);
-      }
+      }).finally(() => {
+        maidProfilesPromise = null;
+      });
+      return maidProfilesPromise;
     }
     function getMaidIcon(name) {
       const p = maidProfiles.get(name);
@@ -1361,7 +1398,7 @@
     }
 
     async function syncShiftRules(force = false) {
-      if (shiftRulesPromise) return shiftRulesPromise;
+      if (!force && shiftRulesPromise) return shiftRulesPromise;
       const endpoint = force ? '/api/shifts?fresh=' + Date.now() : '/api/shifts';
       shiftRulesPromise = (async () => {
         const response = await fetch(endpoint, { cache: force ? 'no-store' : 'default' });
@@ -1874,7 +1911,6 @@
       if (!setupEl || !gridEl) return;
 
       const favList = [...favMaids];
-      // 同步清理已取消收藏的項目
       for (const n of [...bingoMustFavs]) if (!favMaids.has(n)) bingoMustFavs.delete(n);
 
       const pickHtml = favList.length
@@ -1965,7 +2001,7 @@
         render();
         openModal('dateModal');
       } else if (pendingDeepLink.type === 'maid') {
-        selectedMaid = pendingDeepLink.value;
+        selectedMaid = normalizeMaidName(pendingDeepLink.value);
         currentTab = 'maids';
         render();
         openModal('maidModal');
@@ -1986,7 +2022,8 @@
       }
       showStatus(`正在讀取 ${key} 班表…`, 'info');
       try {
-        try { await syncShiftRules(force); } catch (err) { console.warn('班別規則暫時無法同步：', err); }
+        // 先並行載入班別規則與女僕檔案，確保解析班表時可直接正規化名字
+        await Promise.allSettled([syncShiftRules(force), syncMaidProfiles(force)]);
         if (seq !== syncSequence) return;
         const url = '/api/sheet?month=' + encodeURIComponent(key) + (force ? '&fresh=' + Date.now() : '');
         const response = await fetch(url, { cache: force ? 'no-store' : 'default' });
@@ -2035,7 +2072,6 @@
     function refreshAll() {
       syncSheet(true);
       syncEvents(true);
-      syncMaidProfiles(true);
     }
 
     function parseCsv(text) {
@@ -2111,10 +2147,11 @@
       for (let i = 1; i < rows.length; i++) {
         const r = rows[i];
         const rawDate = String(r[columns.date] ?? '').trim();
-        const maid = String(r[columns.maid] ?? '').trim();
+        const rawMaid = String(r[columns.maid] ?? '').trim();
+        const maid = normalizeMaidName(rawMaid);
         const shift = String(r[columns.shift] ?? '').trim();
         const holiday = columns.holiday >= 0 ? String(r[columns.holiday] ?? '').trim() : '';
-        if (!rawDate && !maid && !shift && !holiday) continue;
+        if (!rawDate && !rawMaid && !shift && !holiday) continue;
         const date = normalizeSheetDate(rawDate);
         if (rawDate && date === null) throw Error(`第 ${i + 1} 行日期「${rawDate}」無法辨識`);
         if (maid && !output.maids.includes(maid)) output.maids.push(maid);
@@ -2136,7 +2173,7 @@
             const key = [date, maid, part].join('|');
             if (seen.has(key)) throw Error(`第 ${i + 1} 行有重複班次：${maid} ${part}班`);
             seen.add(key);
-            output.shifts.push({ date, maid, shift: part });
+            output.shifts.push({ date, maid, rawMaid, shift: part });
           }
         } else if (date && maid) {
           throw Error(`第 ${i + 1} 行有日期和女僕，但沒有填班別`);
@@ -2169,16 +2206,14 @@
       lastFocusSync = now;
       syncSheet();
       syncEvents();
-      syncMaidProfiles();
     });
-    setInterval(() => { syncSheet(); syncEvents(); syncMaidProfiles(); }, 5 * 60 * 1000);
+    setInterval(() => { syncSheet(); syncEvents(); }, 5 * 60 * 1000);
     setInterval(() => { renderCountdown(); }, 60 * 1000);
 
     initTheme();
     render();
     syncSheet();
     syncEvents();
-    syncMaidProfiles();
   </script>
 </body>
 </html>
