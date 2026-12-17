@@ -7,10 +7,11 @@
     "INDEX_GID": "471391721",
     "EVENT_GID": "939309043",
     "SHIFT_GID": "855348949",
-    "MAID_GID": "75132345"
+    "MAID_GID": "75132354"
   },
   "assets": {
     "directory": "./public",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": true
   }
 }
