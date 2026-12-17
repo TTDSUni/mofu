@@ -100,6 +100,18 @@ async function monthMap(env, pubId, bypassCache = false) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const CANONICAL_HOST = 'mofumaidcafe-unimade.com';
+    if (
+      url.hostname !== CANONICAL_HOST &&
+      url.hostname !== 'localhost' &&
+      url.hostname !== '127.0.0.1'
+    ) {
+      return Response.redirect(
+        `https://${CANONICAL_HOST}${url.pathname}${url.search}`,
+        301
+      );
+    }
+
     const bypassCache = url.searchParams.has('fresh');
     const pubId = String(env.PUBLISHED_ID || DEFAULT_PUBLISHED_ID).trim();
     const cacheHeader = bypassCache ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300';
