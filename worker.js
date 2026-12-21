@@ -1,5 +1,6 @@
 const DEFAULT_PUBLISHED_ID = '2PACX-1vTQ_60RGTZ6lUOkukmHeH7vHopLRljD-iFoZHVW-9TlqEydrfaR3Q1De5psmdfMqm_f17OpXl1MaHXC';
 const OLD_GID = '1214441936';
+const CANONICAL_HOST = 'mofumaidcafe-unimade.com';
 
 const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -8,7 +9,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 function withSecurityHeaders(res) {
@@ -23,6 +24,27 @@ const csvUrl = (pubId, gid) =>
   `https://docs.google.com/spreadsheets/d/e/${pubId}/pub?gid=${gid}&single=true&output=csv`;
 const textHeaders = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' };
 const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+
+function isLocalOrPreviewHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  if (
+    h === 'localhost' ||
+    h === '127.0.0.1' ||
+    h === '[::1]' ||
+    h === '::1' ||
+    h.endsWith('.local') ||
+    /^10\.\d+\.\d+\.\d+$/.test(h) ||
+    /^192\.168\.\d+\.\d+$/.test(h) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h)
+  ) {
+    return true;
+  }
+  // Cloudflare Workers version preview URLs: <version-prefix>-mofu.<subdomain>.workers.dev
+  if (/^[0-9a-z-]+-mofu\.[^.]+\.workers\.dev$/i.test(h)) {
+    return true;
+  }
+  return false;
+}
 
 function csvRows(src) {
   const rows = [];
@@ -73,6 +95,27 @@ async function readCsv(pubId, gid, bypassCache = false) {
   return body;
 }
 
+async function serveCsvEndpoint(request, pubId, gidValue, errorPrefix, bypassCache, cacheHeader) {
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : 'Method not allowed', { status: 405, headers: textHeaders }));
+  }
+  const gid = String(gidValue || '').trim();
+  if (!gid) {
+    return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
+  }
+  try {
+    const csv = await readCsv(pubId, gid, bypassCache);
+    return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
+      headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
+    }));
+  } catch (err) {
+    return withSecurityHeaders(new Response(
+      request.method === 'HEAD' ? null : `${errorPrefix}：${String(err.message || err)}`,
+      { status: 502, headers: textHeaders }
+    ));
+  }
+}
+
 async function monthMap(env, pubId, bypassCache = false) {
   const indexGid = String(env.INDEX_GID || '').trim();
   if (!indexGid) return { mode: 'legacy', months: {}, hint: '尚未設定 INDEX_GID；暫用原始分頁作為過渡' };
@@ -100,15 +143,11 @@ async function monthMap(env, pubId, bypassCache = false) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const CANONICAL_HOST = 'mofumaidcafe-unimade.com';
-    if (
-      url.hostname !== CANONICAL_HOST &&
-      url.hostname !== 'localhost' &&
-      url.hostname !== '127.0.0.1'
-    ) {
+    if (url.hostname !== CANONICAL_HOST && !isLocalOrPreviewHost(url.hostname)) {
+      const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
       return Response.redirect(
         `https://${CANONICAL_HOST}${url.pathname}${url.search}`,
-        301
+        status
       );
     }
 
@@ -117,72 +156,45 @@ export default {
     const cacheHeader = bypassCache ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300';
 
     if (url.pathname === '/api/shifts') {
-      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
-      const gid = String(env.SHIFT_GID || '').trim();
-      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
-      try {
-        const csv = await readCsv(pubId, gid, bypassCache);
-        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
-          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
-        }));
-      } catch (err) {
-        return withSecurityHeaders(new Response('班別規則讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
-      }
+      return serveCsvEndpoint(request, pubId, env.SHIFT_GID, '班別規則讀取失敗', bypassCache, cacheHeader);
     }
 
     if (url.pathname === '/api/events') {
-      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
-      const gid = String(env.EVENT_GID || '').trim();
-      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
-      try {
-        const csv = await readCsv(pubId, gid, bypassCache);
-        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
-          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
-        }));
-      } catch (err) {
-        return withSecurityHeaders(new Response('活動資料讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
-      }
+      return serveCsvEndpoint(request, pubId, env.EVENT_GID, '活動資料讀取失敗', bypassCache, cacheHeader);
     }
 
     if (url.pathname === '/api/maids') {
-      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
-      const gid = String(env.MAID_GID || '').trim();
-      if (!gid) return withSecurityHeaders(new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
-      try {
-        const csv = await readCsv(pubId, gid, bypassCache);
-        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
-          headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': cacheHeader }
-        }));
-      } catch (err) {
-        return withSecurityHeaders(new Response('女僕檔案讀取失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
-      }
+      return serveCsvEndpoint(request, pubId, env.MAID_GID, '女僕檔案讀取失敗', bypassCache, cacheHeader);
     }
 
     if (url.pathname === '/api/sheet' || url.pathname === '/api/months') {
-      if (!['GET', 'HEAD'].includes(request.method)) return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        return withSecurityHeaders(new Response('Method not allowed', { status: 405, headers: textHeaders }));
+      }
+      const isHead = request.method === 'HEAD';
       try {
         const map = await monthMap(env, pubId, bypassCache);
         if (url.pathname === '/api/months') {
           return withSecurityHeaders(new Response(
-            request.method === 'HEAD' ? null : JSON.stringify({ mode: map.mode, months: Object.keys(map.months).sort(), hint: map.hint || null }),
+            isHead ? null : JSON.stringify({ mode: map.mode, months: Object.keys(map.months).sort(), hint: map.hint || null }),
             { headers: jsonHeaders }
           ));
         }
         const month = url.searchParams.get('month');
         if (month && !/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) {
-          return withSecurityHeaders(new Response('month must be YYYY-MM', { status: 400, headers: textHeaders }));
+          return withSecurityHeaders(new Response(isHead ? null : 'month must be YYYY-MM', { status: 400, headers: textHeaders }));
         }
         const currentMonth = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7);
         const targetMonth = month || currentMonth;
         const gid = map.mode === 'legacy' ? OLD_GID : map.months[targetMonth];
         if (!gid) {
           return withSecurityHeaders(new Response(
-            JSON.stringify({ code: 'MONTH_NOT_FOUND', month: targetMonth, message: '此月份尚未加入月份索引' }),
+            isHead ? null : JSON.stringify({ code: 'MONTH_NOT_FOUND', month: targetMonth, message: '此月份尚未加入月份索引' }),
             { status: 404, headers: jsonHeaders }
           ));
         }
         const csv = await readCsv(pubId, gid, bypassCache);
-        return withSecurityHeaders(new Response(request.method === 'HEAD' ? null : csv, {
+        return withSecurityHeaders(new Response(isHead ? null : csv, {
           status: 200,
           headers: {
             'Content-Type': 'text/csv; charset=utf-8',
@@ -191,7 +203,10 @@ export default {
           }
         }));
       } catch (err) {
-        return withSecurityHeaders(new Response('讀取 Google Sheet 失敗：' + String(err.message || err), { status: 502, headers: textHeaders }));
+        return withSecurityHeaders(new Response(
+          isHead ? null : '讀取 Google Sheet 失敗：' + String(err.message || err),
+          { status: 502, headers: textHeaders }
+        ));
       }
     }
 

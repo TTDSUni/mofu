@@ -1,20 +1,53 @@
-MOFU 沫芙｜活動週與活動日期高亮版
+MOFU 沫芙｜女僕出勤手帳（v2.0.1）
 
-部署（Cloudflare Workers）：
-- GitHub 根目錄保留 worker.js、wrangler.jsonc，public/index.html
+專案結構（Cloudflare Workers）：
+- worker.js               ：Cloudflare Worker 後端代理、安全標頭與正式網域轉址
+- wrangler.jsonc          ：Cloudflare Workers 設定檔與 Google Sheet 分頁 gid
+- public/index.html       ：主頁面結構與 SEO 標記
+- public/styles.css       ：介面樣式（含淺色／深色主題）
+- public/theme-init.js    ：頁面載入前同步套用深淺色主題（防止閃白）
+- public/app.js           ：前端互動邏輯、CSV 解析、日曆匯出與賓果系統
+- public/robots.txt       ：搜尋引擎爬蟲規則
+- public/sitemap.xml      ：網站地圖
+
+部署方式：
 - 部署命令：npx wrangler deploy
-- 保留既有 wrangler.jsonc 中的 INDEX_GID（月份索引 gid）！
-- 新增 EVENT_GID（活動索引分頁 gid），填入有效數字。
-  注意：若直接整份覆蓋 wrangler.jsonc，請先把舊的 INDEX_GID 帶入，否則多月份班表會失效。
-- 必須在 Google 試算表「發布到網路」，選擇活動分頁、CSV。
-- 測試 /api/events 有 CSV、/api/sheet?month=2026-11 有班表、/api/months 有月份。
+- wrangler.jsonc 環境變數（vars）：
+  * INDEX_GID ：月份索引分頁 gid（必填，控制多月份班表對應）
+  * EVENT_GID ：活動索引分頁 gid（選填，未設定時不顯示活動功能）
+  * SHIFT_GID ：班別規則分頁 gid（選填，未設定時使用內建平假日規則）
+  * MAID_GID  ：女僕檔案分頁 gid（選填，提供獸設、圖示、IG 與畢業隱藏狀態）
+  * PUBLISHED_ID ：（選填）覆蓋 worker.js 預設的 Google 試算表發布 ID
+- 必須在 Google 試算表「檔案 → 共用 → 發布到網路」將各分頁發布為 CSV。
+- API 端點驗證：
+  * /api/months                ：已登錄的月份清單（JSON）
+  * /api/sheet?month=YYYY-MM   ：指定月份班表（CSV）
+  * /api/events                ：活動資料（CSV；未設定 EVENT_GID 回 204）
+  * /api/shifts                ：班別時間規則（CSV；未設定 SHIFT_GID 回 204）
+  * /api/maids                 ：女僕檔案資料（CSV；未設定 MAID_GID 回 204）
 
-活動 Google Sheet 欄位：活動名稱,開始日期,結束日期,顏色,備註
-* 單日活動：開始日期＝結束日期，或結束日期留空。
-* 活動週／跨月活動：填寫起訖日期（含當日）；可跨月份自動高亮。
-* 可用顏色：粉色、奶茶、紫色、黃色、綠色、藍色（其他值將回退成粉色）。
-* 一日期可以有多個活動；月曆會顯示最多 2 個，點開日期可看全部。
-* 活動只影響顏色及備註，不改變營業班次；週三依然固定公休。
-* EVENT_GID 未設定時，活動功能不顯示，但班表繼續正常同步。
-* 網頁每五分鐘及重新聚焦時更新班表與活動資料；Google 發布可能額外快取。
-* 範本內是示範事件，不代表沫芙實際活動；上線前請刪除或替換示例。
+Google 試算表欄位說明：
+1. 月份索引分頁（INDEX_GID）：月份,gid
+   - 月份格式為 YYYY-MM，gid 為該月份分頁的純數字 ID。
+
+2. 各月份班表分頁：日期,女僕,班別,假日班制（選填）
+   - 班別可用 + 合併同日多班（例如：早+中、早+晚）。
+   - 假日班制可填「是」或「否」，用於國定假日套用假日班制；週三固定公休。
+
+3. 活動索引分頁（EVENT_GID）：活動名稱,開始日期,結束日期,顏色,備註
+   - 單日活動：開始日期＝結束日期，或結束日期留空。
+   - 活動週／跨月活動：填寫起訖日期（含當日）；可跨月份自動高亮。
+   - 可用顏色：粉色、奶茶、紫色、黃色、綠色、藍色（其他值回退成粉色）。
+   - 同日可有多個活動；月曆顯示最多 2 個，點開日期可看全部。
+
+4. 班別規則分頁（SHIFT_GID）：適用範圍,開始日期,結束日期,班別,開始時間,結束時間,排序
+   - 適用範圍支援：平日、假日、每日、指定日期（時間格式 HH:MM，跨日可填 24:00 以上）。
+
+5. 女僕檔案分頁（MAID_GID）：女僕,獸設,圖示,IG,狀態
+   - IG 支援填入 @帳號、帳號或完整 Instagram 網址。
+   - 狀態填入「畢業 / 已畢業 / 隱藏 / hidden / inactive / graduated」會自常駐名單與賓果隱藏，但保留歷史月曆班表。
+
+注意事項：
+- 網頁每五分鐘及重新聚焦（冷卻 30 秒）時自動同步資料，所有日期與倒數統一以台灣時間（UTC+8）計算。
+- 所有安全標頭（含 HSTS 與 CSP）皆由 worker.js 統一附加（搭配 run_worker_first: true）。
+- 正式網域為 https://mofumaidcafe-unimade.com/；本機、區網 IP 與 Cloudflare Preview 網址不會觸發強制轉址。
