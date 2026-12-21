@@ -9,7 +9,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 function withSecurityHeaders(res) {
@@ -28,8 +28,6 @@ function withAssetCacheHeaders(res, url) {
     next.headers.set('Cache-Control', 'no-cache');
   } else if (url.searchParams.has('v') && /\.(?:css|js|svg|png|ico|webmanifest)$/i.test(p)) {
     next.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-  } else if (/\.(?:ico|svg|png|webmanifest)$/i.test(p)) {
-    next.headers.set('Cache-Control', 'public, max-age=86400');
   }
   return next;
 }

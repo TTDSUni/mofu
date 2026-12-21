@@ -1,23 +1,29 @@
-const VERSION = 'v2.1.0';
+const VERSION = 'v2.2.0';
 const STATIC_CACHE = `mofu-static-${VERSION}`;
 const API_CACHE = `mofu-api-${VERSION}`;
 
 const APP_SHELL = [
   '/',
-  '/styles.css?v=2.1.0',
-  '/theme-init.js?v=2.1.0',
-  '/app.js?v=2.1.0',
-  '/favicon.svg',
-  '/icon-192.png',
-  '/manifest.webmanifest?v=2.1.0'
+  '/styles.css?v=2.2.0',
+  '/theme-init.js?v=2.2.0',
+  '/qr.js?v=2.2.0',
+  '/card-generator.js?v=2.2.0',
+  '/app.js?v=2.2.0',
+  '/favicon.svg?v=2.2.0',
+  '/icon-192.png?v=2.2.0',
+  '/manifest.webmanifest?v=2.2.0'
 ];
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(STATIC_CACHE)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+    caches.open(STATIC_CACHE).then(cache => cache.addAll(APP_SHELL))
   );
+});
+
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', event => {
@@ -25,7 +31,7 @@ self.addEventListener('activate', event => {
     caches.keys()
       .then(keys => Promise.all(
         keys
-          .filter(k => k !== STATIC_CACHE && k !== API_CACHE)
+          .filter(k => k.startsWith('mofu-') && k !== STATIC_CACHE && k !== API_CACHE)
           .map(k => caches.delete(k))
       ))
       .then(() => self.clients.claim())
@@ -45,11 +51,11 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // API：網路優先，成功時更新離線快取；離線或網路失敗時回退上次成功資料
+  // 1. /api/*：嚴格 network-first，先抓最新資料；失敗才回退上次快取並標記離線
   if (url.pathname.startsWith('/api/')) {
     const cacheKey = normalizedApiKey(url);
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then(res => {
           if (res.status === 200) {
             const copy = res.clone();
@@ -68,7 +74,7 @@ self.addEventListener('fetch', event => {
               headers
             });
           }
-          return new Response('離線且尚無本機快取資料', {
+          return new Response('離線且尚無上次快取資料', {
             status: 503,
             headers: { 'Content-Type': 'text/plain; charset=utf-8' }
           });
@@ -77,7 +83,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 頁面導覽：網路優先，離線時回退快取的首頁殼層
+  // 2. HTML 導覽：嚴格 network-first，離線才回退快取的首頁殼層
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -93,17 +99,20 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 靜態檔案：快取優先，無快取時向網路抓取並寫入快取
-  event.respondWith(
-    caches.match(req).then(cached => {
-      if (cached) return cached;
-      return fetch(req).then(res => {
-        if (res.status === 200) {
-          const copy = res.clone();
-          caches.open(STATIC_CACHE).then(cache => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
-  );
+  // 3. 版本化靜態檔案（?v=）：cache-first；未帶版本號檔案維持網路優先
+  if (url.searchParams.has('v')) {
+    event.respondWith(
+      caches.match(req).then(cached => {
+        if (cached) return cached;
+        return fetch(req).then(res => {
+          if (res.status === 200) {
+            const copy = res.clone();
+            caches.open(STATIC_CACHE).then(cache => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 });

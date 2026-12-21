@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -284,11 +284,59 @@
     }
   }
 
+  const MAID_ALIAS_GROUPS = [
+    ['蔻菈', '寇拉', 'koala'],
+    ['凛亜', '凜亞', '凛亞', '凜亜'],
+    ['凜奈', '凛奈'],
+    ['桃瀨', '桃瀬'],
+    ['千歲', '千歳'],
+    ['暦', '曆', '歷'],
+    ['水瀬ぷる', '水瀨ぷる', 'puru', 'ぷる']
+  ];
+  const CHAR_VARIANT_MAP = {
+    '瀬': '瀨', '歳': '歲', '亜': '亞', '凛': '凜', '暦': '曆', '歴': '曆'
+  };
+
+  function normalizeSearchText(str) {
+    return String(str || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[瀬歳亜凛暦歴]/g, c => CHAR_VARIANT_MAP[c] || c)
+      .replace(/[\s\u3000]+/g, '');
+  }
+
+  function getMaidSearchTerms(name) {
+    const profile = maidProfiles.get(name);
+    const rawTerms = [name];
+    if (profile?.animal) rawTerms.push(profile.animal);
+    if (profile?.ig) rawTerms.push(profile.ig);
+    if (Array.isArray(profile?.aliases)) rawTerms.push(...profile.aliases);
+    for (const rec of data.shifts) {
+      if (rec.maid === name && rec.rawMaid && rec.rawMaid !== name) rawTerms.push(rec.rawMaid);
+    }
+    const normalized = new Set();
+    for (const t of rawTerms) {
+      const nt = normalizeSearchText(t);
+      if (nt) normalized.add(nt);
+    }
+    for (const group of MAID_ALIAS_GROUPS) {
+      const normGroup = group.map(normalizeSearchText).filter(Boolean);
+      const hit = normGroup.some(alias => [...normalized].some(term => term.includes(alias) || alias.includes(term)));
+      if (hit) {
+        for (const alias of normGroup) normalized.add(alias);
+      }
+    }
+    return [...normalized];
+  }
+
   function normalizeIgHandle(raw) {
     const v = String(raw || '').trim();
     if (!v) return '';
     const urlMatch = v.match(/instagram\.com\/([A-Za-z0-9._]{1,30})/i);
-    const handle = (urlMatch ? urlMatch[1] : v.replace(/^@+/, '')).trim();
+    if (urlMatch) return urlMatch[1];
+    const atMatch = v.match(/@([A-Za-z0-9._]{1,30})/);
+    if (atMatch) return atMatch[1];
+    const handle = v.replace(/^@+/, '').trim();
     return /^[A-Za-z0-9._]{1,30}$/.test(handle) ? handle : '';
   }
 
@@ -349,6 +397,7 @@
     const headers = rows[0].map(x => String(x || '').replace(/[\s\uFEFF\u00a0]/g, '').toLowerCase());
     const col = names => headers.findIndex(h => names.includes(h));
     const cName = col(['女僕', '女仆', '女僕名稱', '姓名', '名字', 'maid', 'name']);
+    const cAlias = col(['別名', '别名', '暱稱', '昵称', '其他名稱', 'alias', 'aliases', 'nickname']);
     const cAnimal = col(['獸設', '动物', '動物', '動物設定', 'animal', 'species']);
     const cIcon = col(['圖示', '图示', '表情', 'emoji', 'icon']);
     const cIg = col(['ig', 'instagram', '社群', '帳號', '账号']);
@@ -360,8 +409,11 @@
       if (!name) continue;
       const status = cStatus >= 0 ? String(r[cStatus] || '').trim().toLowerCase() : '';
       const hidden = ['畢業', '已畢業', '隐藏', '隱藏', 'hidden', 'inactive', 'graduated'].includes(status);
+      const aliasRaw = cAlias >= 0 ? String(r[cAlias] || '').trim() : '';
+      const aliases = aliasRaw ? aliasRaw.split(/[、,，/|｜\s]+/).map(s => s.trim()).filter(Boolean) : [];
       map.set(name, {
         name,
+        aliases,
         animal: cAnimal >= 0 ? String(r[cAnimal] || '').trim() : '',
         icon: cIcon >= 0 ? String(r[cIcon] || '').trim() : '',
         ig: cIg >= 0 ? normalizeIgHandle(r[cIg]) : '',
@@ -776,6 +828,84 @@
   function closeAllModals() {
     closeModal('dateModal');
     closeModal('maidModal');
+    closeModal('cardModal');
+  }
+
+  function openCardGenerator(maid) {
+    if (!maid || !globalThis.MofuCardGenerator) return;
+    const profile = maidProfiles.get(maid);
+    const rows = data.shifts
+      .filter(x => x.maid === maid && parseDate(x.date).getFullYear() === year && parseDate(x.date).getMonth() === month)
+      .sort((a, b) => a.date.localeCompare(b.date) || shiftRank(a.date, a.shift) - shiftRank(b.date, b.shift));
+
+    const grouped = new Map();
+    for (const rec of rows) {
+      if (!grouped.has(rec.date)) grouped.set(rec.date, []);
+      grouped.get(rec.date).push(rec.shift);
+    }
+
+    const shiftsByDate = [...grouped].map(([date, shiftNames]) => {
+      const d = parseDate(date);
+      const defs = getShiftDefs(d);
+      const unique = [...new Set(shiftNames)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
+      const times = unique.map(code => defs.find(y => y[0] === code)?.[1] || '時間待確認');
+      return {
+        date,
+        dayNum: d.getDate(),
+        weekday: weekdays[d.getDay()],
+        shiftCodes: unique,
+        shiftLabel: unique.join('+'),
+        timesText: times.join('、'),
+        events: eventsOn(date).map(e => ({ name: e.name, color: e.color }))
+      };
+    });
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const allDaysInMonth = [];
+    for (let dayNum = 1; dayNum <= daysInMonth; dayNum++) {
+      const d = new Date(year, month, dayNum, 12);
+      const dateStr = formatDate(d);
+      const closed = isClosed(d);
+      const codes = closed
+        ? []
+        : [...new Set(grouped.get(dateStr) || [])].sort((a, b) => shiftRank(dateStr, a) - shiftRank(dateStr, b));
+      allDaysInMonth.push({
+        date: dateStr,
+        dayNum,
+        dow: d.getDay(),
+        closed,
+        isHoliday: isHolidayMode(d),
+        shiftCodes: codes,
+        events: eventsOn(dateStr).map(e => ({ name: e.name, color: e.color }))
+      });
+    }
+
+    const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
+    const summarize = scope => source
+      .filter(r => r.scope === scope || r.scope === '每日')
+      .sort((a, b) => a.order - b.order || a.begin - b.begin)
+      .map(r => `${r.code}${formatShiftTime(r)}`)
+      .join(' ');
+    const ruleSummary = [];
+    const wd = summarize('平日');
+    const hd = summarize('假日');
+    if (wd) ruleSummary.push(`平日：${wd}`);
+    if (hd) ruleSummary.push(`假日：${hd}`);
+
+    const shareUrl = `https://mofumaidcafe-unimade.com/?maid=${encodeURIComponent(maid)}`;
+    closeAllModals();
+    globalThis.MofuCardGenerator.open({
+      maid,
+      year,
+      month,
+      icon: getMaidIcon(maid),
+      animal: profile?.animal || '',
+      ig: profile?.ig || '',
+      shiftsByDate,
+      allDaysInMonth,
+      ruleSummary,
+      shareUrl
+    });
   }
 
   function eventPaletteStyle(colorName, prefix = '--ev') {
@@ -1139,12 +1269,11 @@
 
     const cards = document.getElementById('maidCards');
     const allRoster = getRosterMaids();
-    const q = maidQuery.trim().toLowerCase();
+    const q = normalizeSearchText(maidQuery);
     const roster = allRoster.filter(n => {
       if (onlyActiveMaids && getMaidMonthDays(n) === 0) return false;
       if (!q) return true;
-      const profile = maidProfiles.get(n);
-      return n.toLowerCase().includes(q) || (profile?.animal || '').toLowerCase().includes(q);
+      return getMaidSearchTerms(n).some(term => term.includes(q));
     });
 
     if (!allRoster.length) {
@@ -1190,6 +1319,7 @@
     if (selectedMaid) {
       const fav = isFav(selectedMaid);
       actions.innerHTML = `
+        <button type="button" class="small active" data-action="open-card-generator" data-maid="${escapeHtml(selectedMaid)}">🎨 產生班表卡</button>
         <button type="button" class="small ${fav ? 'fav-active' : ''}" data-action="toggle-fav" data-maid="${escapeHtml(selectedMaid)}">${fav ? '★ 已收藏' : '☆ 加入收藏'}</button>
         <button type="button" class="small" data-action="copy-share-link" data-share-type="maid" data-share-value="${escapeHtml(selectedMaid)}">🔗 複製分享連結</button>
         ${rows.length ? `<button type="button" class="small" data-action="export-maid-month-ics" data-maid="${escapeHtml(selectedMaid)}">📅 匯出本月全部 (.ics)</button>` : ''}
@@ -1261,6 +1391,10 @@
     renderBingo();
   }
 
+  function getActiveFavSnapshot() {
+    return [...favMaids].filter(n => !isMaidHidden(n)).sort();
+  }
+
   function generateBingoBoard() {
     const must = [...bingoMustFavs].filter(n => favMaids.has(n) && !isMaidHidden(n)).slice(0, 9);
     const pool = shuffle(data.maids.filter(n => !must.includes(n) && !isMaidHidden(n)));
@@ -1272,7 +1406,7 @@
     while (cells.length < 9) cells.push('FREE');
     const finalCells = shuffle(cells);
     const hits = finalCells.map(c => c === 'FREE');
-    saveBingoState({ cells: finalCells, hits });
+    saveBingoState({ cells: finalCells, hits, favSnapshot: getActiveFavSnapshot() });
     renderBingo();
   }
 
@@ -1316,9 +1450,23 @@
 
     let changeNoticeHtml = '';
     if (state) {
-      const missingMust = [...bingoMustFavs].filter(n => !state.cells.includes(n));
-      if (missingMust.length) {
-        changeNoticeHtml = `<div class="bingo-notice">💡 收藏已變更（${escapeHtml(missingMust.join('、'))} 尚未在目前賓果卡中），要點下方按鈕重新產生嗎？</div>`;
+      const currentFavs = getActiveFavSnapshot();
+      let favChanged = false;
+      if (Array.isArray(state.favSnapshot)) {
+        const prevFavs = [...state.favSnapshot].filter(n => !isMaidHidden(n)).sort();
+        favChanged =
+          currentFavs.length !== prevFavs.length ||
+          currentFavs.some((n, i) => n !== prevFavs[i]);
+      } else {
+        favChanged = currentFavs.some(n => !state.cells.includes(n));
+      }
+      if (favChanged) {
+        changeNoticeHtml = `
+          <div class="bingo-notice" role="status">
+            <span>💡 收藏已變更，重新產生？（重新產生會清除目前打卡進度）</span>
+            <button type="button" class="small active" data-action="generate-bingo">🎲 重新產生</button>
+          </div>
+        `;
       }
     }
 
@@ -1477,6 +1625,7 @@
         }
         loadedMonth = key;
         isLoadingSheet = false;
+        setOfflineBanner(false);
         render();
         showStatus(`${key} 尚未公布班表`, 'info');
         applyInitialDeepLink();
@@ -1499,6 +1648,7 @@
       }
       loadedMonth = key;
       isLoadingSheet = false;
+      setOfflineBanner(result.offline);
       render();
       const timeStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei' });
       const offlineNote = result.offline ? '（離線快取）' : '';
@@ -1700,6 +1850,12 @@
       case 'select-maid':
         selectMaid(target.dataset.maid);
         break;
+      case 'open-card-generator':
+        openCardGenerator(target.dataset.maid);
+        break;
+      case 'apply-sw-update':
+        applySwUpdate();
+        break;
       case 'open-countdown-maid':
         openCountdownMaid(target.dataset.maid, target.dataset.month);
         break;
@@ -1780,10 +1936,56 @@
     }
   }, 60 * 1000);
 
-  // PWA Service Worker 註冊
+  // --- 階段 C：PWA Service Worker、離線提示與新版更新提示 ---
+  let pendingSwRegistration = null;
+
+  function setOfflineBanner(show) {
+    const banner = document.getElementById('offlineBanner');
+    if (banner) banner.hidden = !show;
+  }
+
+  window.addEventListener('offline', () => setOfflineBanner(true));
+  window.addEventListener('online', () => {
+    refreshAll();
+  });
+
+  function showSwUpdateBanner(reg) {
+    pendingSwRegistration = reg;
+    const banner = document.getElementById('swUpdateBanner');
+    if (banner) banner.hidden = false;
+  }
+
+  function applySwUpdate() {
+    if (pendingSwRegistration && pendingSwRegistration.waiting) {
+      pendingSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      location.reload();
+    }
+  }
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    let reloadingForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadingForSw) return;
+      reloadingForSw = true;
+      location.reload();
+    });
+
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      navigator.serviceWorker.register('/sw.js').then(reg => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showSwUpdateBanner(reg);
+        }
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              showSwUpdateBanner(reg);
+            }
+          });
+        });
+      }).catch(() => {});
     });
   }
 

@@ -1,22 +1,24 @@
-MOFU 沫芙｜女僕出勤手帳（v2.1.0）
+MOFU 沫芙｜女僕出勤手帳（v2.2.0）
 
 專案結構（Cloudflare Workers）：
-- worker.js                    ：Cloudflare Worker 後端代理、安全標頭、版本號長快取與正式網域轉址
+- worker.js                    ：Cloudflare Worker 後端代理、嚴格安全標頭、版本號長快取與正式網域轉址
 - wrangler.jsonc               ：Cloudflare Workers 設定檔與 Google Sheet 分頁 gid
-- public/index.html            ：主頁面結構、PWA 與 SEO/OG 標記
-- public/styles.css            ：介面樣式（含淺色／深色活動色票與 prefers-reduced-motion）
+- public/index.html            ：主頁面結構、PWA、班表卡產生器與 SEO/OG 標記
+- public/styles.css            ：介面樣式（淺／深色活動色票、班表卡介面與 prefers-reduced-motion）
 - public/theme-init.js         ：頁面載入前同步套用深淺色主題（防止閃白）
-- public/app.js                ：前端互動邏輯、搜尋篩選、CSV 解析、日曆匯出與賓果系統
+- public/qr.js                 ：純前端零相依 ISO/IEC 18004 QR Code 產生器
+- public/card-generator.js     ：女僕端／客人版個人班表卡 Canvas 產生器（純本機合成、不上傳照片）
+- public/app.js                ：前端互動邏輯、別名搜尋篩選、CSV 解析、日曆匯出、賓果與離線／更新提示
 - public/manifest.webmanifest  ：PWA 安裝設定檔
-- public/sw.js                 ：PWA Service Worker（App Shell 快取＋離線班表回退）
+- public/sw.js                 ：PWA Service Worker（HTML & API 網路優先、版本化靜態檔快取優先）
 - public/favicon.svg / .ico    ：純排版網站圖示
-- public/icon-192.png / 512.png：PWA 與主畫面圖示
+- public/icon-192.png / 512.png：主畫面與 Apple Touch 圖示
 - public/og-image.png          ：純文字排版 1200×630 社群分享卡片
 - public/robots.txt / sitemap.xml：搜尋引擎爬蟲規則與網站地圖
 
 部署方式：
 - 部署命令：npx wrangler deploy
-- 改版更新快取：同步遞增 index.html 的 ?v=2.1.0、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
+- 改版更新快取：同步遞增 index.html 的 ?v=2.2.0、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
 - wrangler.jsonc 環境變數（vars）：
   * INDEX_GID    ：月份索引分頁 gid（必填，控制多月份班表對應）
   * EVENT_GID    ：活動索引分頁 gid（選填，未設定時不顯示活動功能）
