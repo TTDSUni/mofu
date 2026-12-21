@@ -1,0 +1,31 @@
+{
+  "name": "沫芙 MOFU｜女僕出勤手帳",
+  "short_name": "MOFU 手帳",
+  "description": "沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、活動日曆與本月班表賓果。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f3eb",
+  "theme_color": "#b78f82",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

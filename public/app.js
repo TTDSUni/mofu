@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.0.1';
+  const APP_VERSION = '2.1.0';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -9,13 +9,14 @@
   const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
   const pad = n => String(n).padStart(2, '0');
 
+  // [lightBg, lightBorder, darkBg, darkBorder, darkInk]
   const EVENT_PALETTE = {
-    '粉色': ['#f7dce6', '#ca8fa8'],
-    '奶茶': ['#f4e0d0', '#ba9077'],
-    '紫色': ['#e9dff5', '#aa92c7'],
-    '黃色': ['#fff0c5', '#d3ae65'],
-    '綠色': ['#e2efdb', '#96b08a'],
-    '藍色': ['#dcecf7', '#88afc9']
+    '粉色': ['#f7dce6', '#ca8fa8', '#462b36', '#a96b85', '#fbdbe7'],
+    '奶茶': ['#f4e0d0', '#ba9077', '#433229', '#a57c64', '#f4dfd0'],
+    '紫色': ['#e9dff5', '#aa92c7', '#372e47', '#8e75ad', '#eae0f7'],
+    '黃色': ['#fff0c5', '#d3ae65', '#453a24', '#b08f4c', '#fae9be'],
+    '綠色': ['#e2efdb', '#96b08a', '#2c3b29', '#77946b', '#deedd8'],
+    '藍色': ['#dcecf7', '#88afc9', '#273845', '#6c93ad', '#d9ebf7']
   };
 
   const BUILTIN_RULES = [
@@ -90,6 +91,13 @@
     return formatDate(d);
   }
 
+  function isTextKaomoji(icon) {
+    const s = String(icon || '').trim();
+    if (!s) return false;
+    const stripped = s.replace(/[\uFE0E\uFE0F\u200D]/g, '');
+    return [...stripped].length > 2 || /[()（）｀´ｴω＼／^_ˊˋ]/.test(stripped);
+  }
+
   // --- 狀態 ---
   const initialTw = getTaiwanNowParts();
   let year = initialTw.year;
@@ -119,6 +127,8 @@
   let onlyFavs = false;
   let shiftFilter = 'ALL';
   let maidSort = 'shifts'; // 'shifts' = 依本月出勤, 'name' = 依名字
+  let maidQuery = '';
+  let onlyActiveMaids = false;
   let favMaids = loadFavMaids();
   let bingoMustFavs = new Set([...favMaids].slice(0, 9));
   let initialDeepLinkHandled = false;
@@ -213,6 +223,7 @@
   function toggleFavFilter() { onlyFavs = !onlyFavs; render(); }
   function setShiftFilter(code) { shiftFilter = code; render(); }
   function setMaidSort(mode) { maidSort = mode; renderMaidCards(); }
+  function toggleOnlyActiveMaids() { onlyActiveMaids = !onlyActiveMaids; renderMaidCards(); }
 
   // --- 班別規則 ---
   function padClock(minutes) { return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`; }
@@ -268,7 +279,6 @@
       if (!maidProfileCleanedMap.has(cleaned)) {
         maidProfileCleanedMap.set(cleaned, name);
       } else if (maidProfileCleanedMap.get(cleaned) !== name) {
-        // 若兩個正式檔案移除符號後相同，標記為歧義避免誤合併
         maidProfileCleanedMap.set(cleaned, null);
       }
     }
@@ -480,11 +490,15 @@
   function downloadIcs(filename, vevents) {
     if (!vevents.length) return;
     const blob = new Blob([buildIcs(vevents)], { type: 'text/calendar;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = objectUrl;
     a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
   }
 
   function googleCalendarUrl(ev) {
@@ -513,7 +527,6 @@
     const maidHash = asciiSlugHash(maid);
     const vevents = [];
 
-    // 連續或重疊的班別合併為同一個時段區塊；跳班（如早+晚）拆成獨立事件避免包進空班
     const blocks = [];
     for (const rule of matched) {
       const prev = blocks[blocks.length - 1];
@@ -765,6 +778,11 @@
     closeModal('maidModal');
   }
 
+  function eventPaletteStyle(colorName, prefix = '--ev') {
+    const pal = EVENT_PALETTE[colorName] || EVENT_PALETTE['粉色'];
+    return `${prefix}-bg:${pal[0]};${prefix}-border:${pal[1]};${prefix}-bg-dark:${pal[2]};${prefix}-border-dark:${pal[3]};${prefix}-ink-dark:${pal[4]}`;
+  }
+
   function render() {
     ['calendar', 'maids', 'bingo'].forEach(tab => {
       const pageEl = document.getElementById(tab + 'Page');
@@ -856,7 +874,9 @@
       const evs = eventsOn(dStr);
       let body = '';
       if (closed) {
-        body = '<div class="muted hint">☁ 週三固定公休</div>';
+        body = evs.length
+          ? '<div class="muted hint">☁ 週三固定公休（活動週期間）</div>'
+          : '<div class="muted hint">☁ 週三固定公休</div>';
       } else if (!dStr.startsWith(currentMonthKey)) {
         body = '<div class="muted hint">跨月日期，點此切換查看</div>';
       } else if (homeDataMonth === currentMonthKey && homeDataStatus === 'empty') {
@@ -880,7 +900,9 @@
           }).filter(Boolean).join('');
         }
       }
-      const evLine = evs.length ? `<div class="mini-tags">${evs.map(e => `<span class="event-label">✦ ${escapeHtml(e.name)}</span>`).join('')}</div>` : '';
+      const evLine = evs.length
+        ? `<div class="mini-tags">${evs.map(e => `<span class="event-label" style="${eventPaletteStyle(e.color)}">✦ ${escapeHtml(e.name)}</span>`).join('')}</div>`
+        : '';
       return `
         <button type="button" class="quick-card" data-action="choose-date" data-date="${escapeHtml(dStr)}">
           <div class="quick-head">
@@ -904,10 +926,9 @@
     const list = events.filter(e => e.start <= mEnd && e.end >= mStart);
     if (!list.length) { el.innerHTML = ''; return; }
     el.innerHTML = list.map(e => {
-      const pal = EVENT_PALETTE[e.color] || EVENT_PALETTE['粉色'];
       const jumpDate = e.start < mStart ? mStart : e.start;
       const range = e.start === e.end ? e.start.slice(5) : `${e.start.slice(5)}～${e.end.slice(5)}`;
-      return `<button type="button" class="event-pill-btn" style="--ev-bg:${pal[0]};--ev-border:${pal[1]}" data-action="choose-date" data-date="${escapeHtml(jumpDate)}">🎀 ${escapeHtml(e.name)}（${range}）</button>`;
+      return `<button type="button" class="event-pill-btn" style="${eventPaletteStyle(e.color)}" data-action="choose-date" data-date="${escapeHtml(jumpDate)}">🎀 ${escapeHtml(e.name)}（${range}）</button>`;
     }).join('');
   }
 
@@ -974,7 +995,8 @@
       const parsed = parseEventCsv(await res.text());
       if (id !== eventRequestCounter) return;
       events = parsed;
-      updateEventStatus(parsed.length ? `活動 ${parsed.length} 筆` : '尚無活動');
+      const offlineSuffix = res.headers.get('X-MOFU-Offline-Cache') === '1' ? '（離線）' : '';
+      updateEventStatus((parsed.length ? `活動 ${parsed.length} 筆` : '尚無活動') + offlineSuffix);
       render();
     } catch (err) {
       if (id !== eventRequestCounter) return;
@@ -1003,13 +1025,14 @@
       const allShifts = getShifts(s);
       const filteredShifts = shiftFilter === 'ALL' ? allShifts : allShifts.filter(x => x.shift === shiftFilter);
       const dayEvents = eventsOn(s);
-      const eventColors = dayEvents.length ? EVENT_PALETTE[dayEvents[0].color] : null;
       let names = [...new Set(filteredShifts.map(x => x.maid))];
       if (onlyFavs) names = names.filter(n => isFav(n));
       names.sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
       let tags = '';
       if (isClosed(d)) {
-        tags = '<span class="tag neutral">固定公休</span>';
+        tags = dayEvents.length
+          ? '<span class="tag neutral">固定公休（活動週）</span>'
+          : '<span class="tag neutral">固定公休</span>';
       } else if (isOutMonth) {
         tags = '<span class="tag neutral">點此看該月</span>';
       } else if (names.length) {
@@ -1026,7 +1049,7 @@
         ? (isClosed(d) ? '公休' : (isWeekend(d) ? '週末' : `${d.getMonth() + 1}月`))
         : calendarDayType(d);
       cells.push(`
-        <button type="button" class="day ${dayEvents.length ? 'has-event' : ''} ${isOutMonth ? 'out' : ''} ${isClosed(d) ? 'closed' : ''} ${s === selected ? 'selected' : ''}" style="${eventColors ? `--event-bg:${eventColors[0]};--event-border:${eventColors[1]}` : ''}" data-action="choose-date" data-date="${escapeHtml(s)}">
+        <button type="button" class="day ${dayEvents.length ? 'has-event' : ''} ${isOutMonth ? 'out' : ''} ${isClosed(d) ? 'closed' : ''} ${s === selected ? 'selected' : ''}" style="${dayEvents.length ? eventPaletteStyle(dayEvents[0].color, '--event') : ''}" data-action="choose-date" data-date="${escapeHtml(s)}">
           <div class="daynum">${d.getDate()}</div>
           <div class="date-pill">${escapeHtml(pillText)}</div>
           ${dayEvents.slice(0, 2).map(e => `<span class="event-label" title="${escapeHtml(e.name)}">✦ ${escapeHtml(e.name)}</span>`).join('')}
@@ -1110,13 +1133,24 @@
       sortBar.innerHTML = `
         <button type="button" class="small ${maidSort === 'shifts' ? 'active' : ''}" data-action="set-maid-sort" data-sort="shifts">📅 依本月出勤</button>
         <button type="button" class="small ${maidSort === 'name' ? 'active' : ''}" data-action="set-maid-sort" data-sort="name">🔤 依名字排序</button>
+        <button type="button" class="small ${onlyActiveMaids ? 'active' : ''}" data-action="toggle-only-active">${onlyActiveMaids ? '✓ 只看本月有班' : '只看本月有班'}</button>
       `;
     }
 
     const cards = document.getElementById('maidCards');
-    const roster = getRosterMaids();
-    if (!roster.length) {
+    const allRoster = getRosterMaids();
+    const q = maidQuery.trim().toLowerCase();
+    const roster = allRoster.filter(n => {
+      if (onlyActiveMaids && getMaidMonthDays(n) === 0) return false;
+      if (!q) return true;
+      const profile = maidProfiles.get(n);
+      return n.toLowerCase().includes(q) || (profile?.animal || '').toLowerCase().includes(q);
+    });
+
+    if (!allRoster.length) {
       cards.innerHTML = `<div class="empty">${isLoadingSheet ? '↻ 正在讀取女僕名單…' : '本月尚未公布班表。'}</div>`;
+    } else if (!roster.length) {
+      cards.innerHTML = '<div class="empty">找不到符合條件的女僕，請試試其他關鍵字或關閉「只看本月有班」。</div>';
     } else {
       cards.innerHTML = roster.map(n => {
         const fav = isFav(n);
@@ -1124,12 +1158,14 @@
         const icon = getMaidIcon(n);
         const count = getMaidMonthDays(n);
         return `
-          <div class="maid-card ${fav ? 'is-fav' : ''}" role="button" tabindex="0" data-action="select-maid" data-maid="${escapeHtml(n)}">
-            <button type="button" class="fav-btn ${fav ? 'on' : ''}" data-action="toggle-fav" data-maid="${escapeHtml(n)}" aria-label="${fav ? '取消收藏' : '收藏'} ${escapeHtml(n)}" title="${fav ? '取消收藏' : '收藏'}">${fav ? '★' : '☆'}</button>
-            <strong>${escapeHtml(icon)} ${escapeHtml(n)}</strong>
-            ${profile?.animal ? `<span class="maid-sub">${escapeHtml(profile.animal)}</span>` : ''}
-            <span class="maid-sub">本月 ${count} 個出勤日</span>
-          </div>
+          <article class="maid-card ${fav ? 'is-fav' : ''}">
+            <button type="button" class="maid-card-main" data-action="select-maid" data-maid="${escapeHtml(n)}">
+              <strong>${escapeHtml(icon)} ${escapeHtml(n)}</strong>
+              ${profile?.animal ? `<span class="maid-sub">${escapeHtml(profile.animal)}</span>` : ''}
+              <span class="maid-sub">本月 ${count} 個出勤日</span>
+            </button>
+            <button type="button" class="fav-btn ${fav ? 'on' : ''}" data-action="toggle-fav" data-maid="${escapeHtml(n)}" aria-label="${fav ? '取消收藏' : '收藏'} ${escapeHtml(n)}" aria-pressed="${fav}" title="${fav ? '取消收藏' : '收藏'}">${fav ? '★' : '☆'}</button>
+          </article>
         `;
       }).join('');
     }
@@ -1174,14 +1210,14 @@
           const times = unique.map(n => defs.find(y => y[0] === n)?.[1] || '請確認時段');
           const dayBlocks = makeMaidDayEvents(selectedMaid, date, unique);
           const gcalLinks = dayBlocks.length <= 1
-            ? dayBlocks.map(ev => `<a class="btn-link small" href="${escapeHtml(googleCalendarUrl(ev))}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆">🗓️</a>`).join('')
-            : dayBlocks.map(ev => `<a class="btn-link small" href="${escapeHtml(googleCalendarUrl(ev))}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆（${escapeHtml(ev.label)}班）">🗓️ ${escapeHtml(ev.label)}</a>`).join('');
+            ? dayBlocks.map(ev => `<a class="btn-link small" href="${escapeHtml(googleCalendarUrl(ev))}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆" aria-label="將 ${escapeHtml(selectedMaid)} ${escapeHtml(dateName(date))} 加入 Google 日曆">🗓️</a>`).join('')
+            : dayBlocks.map(ev => `<a class="btn-link small" href="${escapeHtml(googleCalendarUrl(ev))}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆（${escapeHtml(ev.label)}班）" aria-label="將 ${escapeHtml(selectedMaid)} ${escapeHtml(dateName(date))} ${escapeHtml(ev.label)}班 加入 Google 日曆">🗓️ ${escapeHtml(ev.label)}</a>`).join('');
           return `
             <div class="personday">
               <strong>${dateName(date)}</strong>
               <div class="inline-actions">
                 <span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}</span>
-                <button type="button" class="small" data-action="export-single-shift-ics" data-maid="${escapeHtml(selectedMaid)}" data-date="${escapeHtml(date)}" title="下載 .ics（含 1 小時前提醒）">📅</button>
+                <button type="button" class="small" data-action="export-single-shift-ics" data-maid="${escapeHtml(selectedMaid)}" data-date="${escapeHtml(date)}" title="下載 .ics（含 1 小時前提醒）" aria-label="下載 ${escapeHtml(selectedMaid)} ${escapeHtml(dateName(date))} 行事曆檔案">📅</button>
                 ${gcalLinks}
                 <button type="button" class="small" data-action="jump-to-date" data-date="${escapeHtml(date)}">查看</button>
               </div>
@@ -1278,7 +1314,16 @@
       return;
     }
 
+    let changeNoticeHtml = '';
+    if (state) {
+      const missingMust = [...bingoMustFavs].filter(n => !state.cells.includes(n));
+      if (missingMust.length) {
+        changeNoticeHtml = `<div class="bingo-notice">💡 收藏已變更（${escapeHtml(missingMust.join('、'))} 尚未在目前賓果卡中），要點下方按鈕重新產生嗎？</div>`;
+      }
+    }
+
     setupEl.innerHTML = `
+      ${changeNoticeHtml}
       ${pickHtml}
       <div class="inline-actions">
         <button type="button" class="small active" data-action="generate-bingo">🎲 重新產生 ${month + 1} 月賓果卡</button>
@@ -1313,10 +1358,11 @@
       const hit = state.hits[idx];
       const inLine = winningCells.has(idx);
       const icon = name === 'FREE' ? '🎀' : getMaidIcon(name);
+      const kaomojiCls = isTextKaomoji(icon) ? 'is-kaomoji' : '';
       return `
         <button type="button" class="bingo-cell ${hit ? 'hit' : ''} ${inLine ? 'in-line' : ''}" data-action="toggle-bingo-cell" data-idx="${idx}">
           <span class="b-stamp">🐾</span>
-          <span class="b-icon">${escapeHtml(icon)}</span>
+          <span class="b-icon ${kaomojiCls}">${escapeHtml(icon)}</span>
           <span>${escapeHtml(name)}</span>
         </button>
       `;
@@ -1357,7 +1403,9 @@
   async function fetchMonthSheet(monthKey, force = false) {
     const url = '/api/sheet?month=' + encodeURIComponent(monthKey) + (force ? '&fresh=' + Date.now() : '');
     const response = await fetch(url, { cache: force ? 'no-store' : 'default' });
-    if (response.status === 404) return { status: 404, data: { maids: [], shifts: [], holidays: [] } };
+    if (response.status === 204 || response.status === 404) {
+      return { status: 204, offline: false, data: { maids: [], shifts: [], holidays: [] } };
+    }
     if (!response.ok) throw Error(`HTTP ${response.status}：${(await response.text()).slice(0, 300)}`);
     const txt = await response.text();
     if (/<html|<!doctype/i.test(txt.slice(0, 200))) throw Error('收到 HTML，而不是 CSV。請確認分頁已發布');
@@ -1365,7 +1413,11 @@
     imported.shifts = imported.shifts.filter(x => x.date.startsWith(monthKey));
     imported.holidays = imported.holidays.filter(x => x.startsWith(monthKey));
     imported.maids = [...new Set(imported.shifts.map(x => x.maid))];
-    return { status: 200, data: imported };
+    return {
+      status: 200,
+      offline: response.headers.get('X-MOFU-Offline-Cache') === '1',
+      data: imported
+    };
   }
 
   async function syncHomeData(force = false) {
@@ -1382,7 +1434,7 @@
       if (seq !== homeSyncSequence) return;
       homeData = result.data;
       homeDataMonth = currentMonthKey;
-      homeDataStatus = result.status === 404 ? 'empty' : 'loaded';
+      homeDataStatus = result.status === 204 ? 'empty' : 'loaded';
       renderCountdown();
       renderQuickTodayTomorrow();
     } catch (err) {
@@ -1410,12 +1462,11 @@
     }
     showStatus(`正在讀取 ${key} 班表…`, 'info');
     try {
-      // 先並行載入班別規則與女僕檔案，確保解析班表時可直接正規化名字
       await Promise.allSettled([syncShiftRules(force), syncMaidProfiles(force)]);
       if (seq !== syncSequence) return;
       const result = await fetchMonthSheet(key, force);
       if (seq !== syncSequence) return;
-      if (result.status === 404) {
+      if (result.status === 204) {
         data = result.data;
         if (key === currentMonthKey) {
           homeData = result.data;
@@ -1450,7 +1501,8 @@
       isLoadingSheet = false;
       render();
       const timeStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei' });
-      const baseMsg = `${key} 班表 · ${data.maids.length} 位女僕 / ${data.shifts.length} 班次 · 更新於 ${timeStr}`;
+      const offlineNote = result.offline ? '（離線快取）' : '';
+      const baseMsg = `${key} 班表 · ${data.maids.length} 位女僕 / ${data.shifts.length} 班次 · 更新於 ${timeStr}${offlineNote}`;
       showStatus(missing.length ? baseMsg + '（部分特殊班次時間待確認：' + missing.join('、') + '）' : baseMsg, missing.length ? 'warn' : 'ok');
       applyInitialDeepLink();
     } catch (err) {
@@ -1603,7 +1655,7 @@
     const target = event.target.closest('[data-action]');
     if (!target) return;
     const action = target.dataset.action;
-    if (action === 'toggle-bingo-must') return; // 由 change 事件處理
+    if (action === 'toggle-bingo-must') return;
 
     switch (action) {
       case 'toggle-theme':
@@ -1637,6 +1689,9 @@
         break;
       case 'set-maid-sort':
         setMaidSort(target.dataset.sort || 'shifts');
+        break;
+      case 'toggle-only-active':
+        toggleOnlyActiveMaids();
         break;
       case 'toggle-fav':
         event.stopPropagation();
@@ -1678,13 +1733,13 @@
     toggleBingoMustFav(target.dataset.maid);
   });
 
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    const card = event.target.closest('.maid-card[data-action="select-maid"]');
-    if (!card || event.target !== card) return;
-    event.preventDefault();
-    selectMaid(card.dataset.maid);
-  });
+  const searchInput = document.getElementById('maidSearchInput');
+  if (searchInput) {
+    searchInput.addEventListener('input', event => {
+      maidQuery = event.target.value;
+      renderMaidCards();
+    });
+  }
 
   ['dateModal', 'maidModal'].forEach(id => {
     const dialog = document.getElementById(id);
@@ -1724,6 +1779,13 @@
       renderCountdown();
     }
   }, 60 * 1000);
+
+  // PWA Service Worker 註冊
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 
   initTheme();
   render();

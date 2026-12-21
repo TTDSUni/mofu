@@ -3,15 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="version" content="2.0.1">
+  <meta name="version" content="2.1.0">
+  <meta name="theme-color" content="#b78f82">
   <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、活動日曆、行事曆匯出與本月班表賓果。">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <link rel="canonical" href="https://mofumaidcafe-unimade.com/">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest?v=2.1.0">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mofumaidcafe-unimade.com/">
   <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
   <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數與一鍵加入手機行事曆。">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.1.0">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.1.0">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -32,9 +41,9 @@
     }
   }
   </script>
-  <script src="/theme-init.js"></script>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script src="/theme-init.js?v=2.1.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.1.0">
+  <script src="/app.js?v=2.1.0" defer></script>
 </head>
 <body>
   <main class="page">
@@ -114,7 +123,10 @@
           <h2>♡ 女僕一覽</h2>
           <span class="muted hint">點選卡片看本月出勤與 IG，點右上角 ★ 收藏主推</span>
         </div>
-        <div id="maidSortBar" class="filter-bar"></div>
+        <div class="maid-controls">
+          <input id="maidSearchInput" type="search" class="search-input" placeholder="🔍 搜尋女僕名字或獸設…" aria-label="搜尋女僕名字或獸設" autocomplete="off">
+          <div id="maidSortBar" class="filter-bar"></div>
+        </div>
         <div id="maidCards" class="maids"></div>
       </div>
     </section>
@@ -164,7 +176,7 @@
     </dialog>
 
     <div class="footer">
-      Made with ♡ for MOFU｜v2.0.1｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
+      Made with ♡ for MOFU｜v2.1.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
     </div>
   </main>
 </body>

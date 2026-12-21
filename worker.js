@@ -9,13 +9,27 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 };
 
 function withSecurityHeaders(res) {
   const next = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
     next.headers.set(k, v);
+  }
+  return next;
+}
+
+function withAssetCacheHeaders(res, url) {
+  const next = withSecurityHeaders(res);
+  if (next.status !== 200) return next;
+  const p = url.pathname;
+  if (p === '/sw.js' || p === '/' || p.endsWith('.html')) {
+    next.headers.set('Cache-Control', 'no-cache');
+  } else if (url.searchParams.has('v') && /\.(?:css|js|svg|png|ico|webmanifest)$/i.test(p)) {
+    next.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (/\.(?:ico|svg|png|webmanifest)$/i.test(p)) {
+    next.headers.set('Cache-Control', 'public, max-age=86400');
   }
   return next;
 }
@@ -188,10 +202,14 @@ export default {
         const targetMonth = month || currentMonth;
         const gid = map.mode === 'legacy' ? OLD_GID : map.months[targetMonth];
         if (!gid) {
-          return withSecurityHeaders(new Response(
-            isHead ? null : JSON.stringify({ code: 'MONTH_NOT_FOUND', month: targetMonth, message: '此月份尚未加入月份索引' }),
-            { status: 404, headers: jsonHeaders }
-          ));
+          return withSecurityHeaders(new Response(null, {
+            status: 204,
+            headers: {
+              'Cache-Control': 'no-store',
+              'X-Sheet-Month': targetMonth,
+              'X-Sheet-Status': 'MONTH_NOT_FOUND'
+            }
+          }));
         }
         const csv = await readCsv(pubId, gid, bypassCache);
         return withSecurityHeaders(new Response(isHead ? null : csv, {
@@ -211,6 +229,6 @@ export default {
     }
 
     const assetRes = await env.ASSETS.fetch(request);
-    return withSecurityHeaders(assetRes);
+    return withAssetCacheHeaders(assetRes, url);
   }
 };
