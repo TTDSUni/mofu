@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.2.2';
+  const APP_VERSION = '2.3.0';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -1348,7 +1348,7 @@
     if (selectedMaid) {
       const fav = isFav(selectedMaid);
       actions.innerHTML = `
-        <button type="button" class="small active" data-action="open-card-generator" data-maid="${escapeHtml(selectedMaid)}">🎨 產生班表卡</button>
+        <button type="button" class="small active" data-action="open-card-generator" data-maid="${escapeHtml(selectedMaid)}">產生班表卡</button>
         <button type="button" class="small ${fav ? 'fav-active' : ''}" data-action="toggle-fav" data-maid="${escapeHtml(selectedMaid)}">${fav ? '★ 已收藏' : '☆ 加入收藏'}</button>
         <button type="button" class="small" data-action="copy-share-link" data-share-type="maid" data-share-value="${escapeHtml(selectedMaid)}">🔗 複製分享連結</button>
         ${rows.length ? `<button type="button" class="small" data-action="export-maid-month-ics" data-maid="${escapeHtml(selectedMaid)}">📅 匯出本月全部 (.ics)</button>` : ''}

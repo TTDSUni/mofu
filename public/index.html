@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="version" content="2.2.2">
+  <meta name="version" content="2.3.0">
   <meta name="theme-color" content="#b78f82">
   <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、個人班表卡產生器、活動日曆、行事曆匯出與本月班表賓果。">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <link rel="canonical" href="https://mofumaidcafe-unimade.com/">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.2.2">
-  <link rel="alternate icon" href="/favicon.ico?v=2.2.2">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=2.2.2">
-  <link rel="manifest" href="/manifest.webmanifest?v=2.2.2">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.3.0">
+  <link rel="alternate icon" href="/favicon.ico?v=2.3.0">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=2.3.0">
+  <link rel="manifest" href="/manifest.webmanifest?v=2.3.0">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mofumaidcafe-unimade.com/">
   <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
   <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數、個人班表卡與一鍵加入手機行事曆。">
-  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.2">
+  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.3.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="沫芙 MOFU 女僕咖啡廳女僕出勤手帳預覽卡片">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.2">
+  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.3.0">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,11 +42,11 @@
     }
   }
   </script>
-  <script src="/theme-init.js?v=2.2.2"></script>
-  <link rel="stylesheet" href="/styles.css?v=2.2.2">
-  <script src="/qr.js?v=2.2.2" defer></script>
-  <script src="/card-generator.js?v=2.2.2" defer></script>
-  <script src="/app.js?v=2.2.2" defer></script>
+  <script src="/theme-init.js?v=2.3.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.3.0">
+  <script src="/qr.js?v=2.3.0" defer></script>
+  <script src="/card-generator.js?v=2.3.0" defer></script>
+  <script src="/app.js?v=2.3.0" defer></script>
 </head>
 <body>
   <main class="page">
@@ -192,9 +192,8 @@
       <div class="modal-inner">
         <div class="modal-head">
           <div>
-            <div class="modal-eyebrow">MOFU ♡ SCHEDULE CARD</div>
-            <h2 id="cardModalTitle">🎨 個人班表卡產生器</h2>
-            <div class="muted hint">純本機瀏覽器合成，不會上傳照片至任何伺服器</div>
+            <h2 id="cardModalTitle">個人班表卡</h2>
+            <div class="muted hint">照片僅在本機合成，不會上傳至伺服器</div>
           </div>
           <button type="button" class="modal-close" data-card-action="close" aria-label="關閉班表卡產生器">✕</button>
         </div>
@@ -206,77 +205,28 @@
               <img id="cardPreviewImg" class="card-preview-img" alt="個人班表卡即時預覽">
             </div>
             <div class="card-export-bar">
-              <button type="button" class="active" data-card-action="download">📥 下載 PNG</button>
-              <button type="button" class="small" data-card-action="reset">↺ 恢復預設</button>
+              <button type="button" class="active" data-card-action="download">下載 PNG</button>
+              <button type="button" class="small" data-card-action="reset">恢復預設</button>
             </div>
-            <div class="muted hint card-save-tip">手機可按「下載 PNG」，或在 iOS Safari 直接長按預覽圖儲存至相簿。</div>
+            <div class="muted hint card-save-tip">可點下載，或在手機直接長按預覽圖儲存</div>
           </div>
 
           <div class="card-gen-controls">
             <div class="ctrl-group">
-              <div class="ctrl-label">範圍、版本與版型</div>
+              <div class="ctrl-label">背景</div>
               <div class="ctrl-row">
-                <button type="button" class="small" data-card-scope="month">📅 整月班表</button>
-                <button type="button" class="small" data-card-scope="week">🗓️ 單週班表</button>
-              </div>
-              <div id="cardWeekPicker" class="ctrl-row ctrl-sub hidden"></div>
-              <div class="ctrl-row">
-                <button type="button" class="small" data-card-mode="maid">🎀 女僕班表卡</button>
-                <button type="button" class="small" data-card-mode="fan">♥ 客人推活卡</button>
-              </div>
-              <div class="ctrl-row">
-                <button type="button" class="small" data-card-size="story">9:16 限動 (1080×1920)</button>
-                <button type="button" class="small" data-card-size="square">1:1 貼文 (1080×1080)</button>
-              </div>
-              <div class="ctrl-row">
-                <button type="button" class="small" data-card-layout="list">📋 日期條列</button>
-                <button type="button" class="small" data-card-layout="calendar">📅 小月曆格</button>
-                <button type="button" class="small" data-card-layout="minimal">✨ 極簡限動</button>
-              </div>
-              <div class="ctrl-row">
-                <span class="ctrl-mini">星期：</span>
-                <button type="button" class="small" data-card-weekday="zh">中文（日一二）</button>
-                <button type="button" class="small" data-card-weekday="jp">日文（日月火）</button>
-              </div>
-            </div>
-
-            <div class="ctrl-group">
-              <div class="ctrl-label">背景來源</div>
-              <div class="ctrl-row">
-                <button type="button" class="small" data-card-bgtype="preset">✨ 內建圖案</button>
-                <button type="button" class="small" data-card-bgtype="solid">🎨 純色＋大圖示</button>
-                <button type="button" class="small" data-card-bgtype="upload">🖼️ 自選照片</button>
+                <button type="button" class="small" data-card-bgtype="upload">放你的照片</button>
+                <button type="button" class="small" data-card-bgtype="solid">純色</button>
+                <button type="button" class="small" data-card-bgtype="preset">內建底圖</button>
               </div>
 
-              <div id="cardPresetOptions" class="ctrl-sub">
-                <div class="ctrl-row">
-                  <button type="button" class="small" data-card-preset="milk-tea">奶茶手帳</button>
-                  <button type="button" class="small" data-card-preset="strawberry">草莓牛奶</button>
-                  <button type="button" class="small" data-card-preset="lavender">薰衣草</button>
-                  <button type="button" class="small" data-card-preset="night-cocoa">可可夜色</button>
-                  <button type="button" class="small" data-card-preset="sakura">🌸 櫻花</button>
-                  <button type="button" class="small" data-card-preset="christmas">❄️ 聖誕</button>
-                  <button type="button" class="small" data-card-preset="halloween">🌙 萬聖</button>
-                </div>
-              </div>
-
-              <div id="cardSolidOptions" class="ctrl-sub hidden">
-                <div class="ctrl-row">
-                  <button type="button" class="small" data-card-solidswatch="#f6ede4">奶油</button>
-                  <button type="button" class="small" data-card-solidswatch="#fce5ee">嫩粉</button>
-                  <button type="button" class="small" data-card-solidswatch="#ece4f8">淡紫</button>
-                  <button type="button" class="small" data-card-solidswatch="#e2f0e4">抹茶</button>
-                  <button type="button" class="small" data-card-solidswatch="#2a201c">深可可</button>
-                  <label class="color-picker-label">自選底色 <input id="cardSolidColor" type="color" value="#f6ede4" aria-label="自選純色背景"></label>
-                </div>
-              </div>
-
-              <div id="cardUploadOptions" class="ctrl-sub hidden">
-                <label class="btn-link small file-pick-btn">
-                  📷 選擇本機照片
+              <div id="cardUploadOptions" class="ctrl-sub">
+                <label class="file-drop-btn">
+                  <span>選擇照片</span>
+                  <small class="muted">從相簿挑選照片當背景，可拖曳調整位置</small>
                   <input id="cardPhotoInput" type="file" accept="image/*" class="sr-only">
                 </label>
-                <div id="cardPhotoStatus" class="muted hint">圖片僅於本機瀏覽器處理，絕不上傳伺服器。</div>
+                <div id="cardPhotoStatus" class="muted hint">照片僅於本機處理，不上傳伺服器</div>
                 <div class="ctrl-row">
                   <button type="button" class="small" data-card-photofit="cover">填滿裁切</button>
                   <button type="button" class="small" data-card-photofit="contain">完整置中</button>
@@ -294,15 +244,63 @@
                   <input id="cardPhotoY" type="range" min="0" max="100" step="1" value="50">
                 </label>
               </div>
+
+              <div id="cardSolidOptions" class="ctrl-sub hidden">
+                <div class="ctrl-row">
+                  <button type="button" class="small" data-card-solidswatch="#1c1918">深墨</button>
+                  <button type="button" class="small" data-card-solidswatch="#f6ede4">奶油</button>
+                  <button type="button" class="small" data-card-solidswatch="#fce5ee">嫩粉</button>
+                  <button type="button" class="small" data-card-solidswatch="#ece4f8">淡紫</button>
+                  <button type="button" class="small" data-card-solidswatch="#e2f0e4">抹茶</button>
+                  <label class="color-picker-label">自選底色 <input id="cardSolidColor" type="color" value="#1c1918" aria-label="自選純色背景"></label>
+                </div>
+              </div>
+
+              <div id="cardPresetOptions" class="ctrl-sub hidden">
+                <div class="ctrl-row">
+                  <button type="button" class="small" data-card-preset="milk-tea">奶茶手帳</button>
+                  <button type="button" class="small" data-card-preset="strawberry">草莓牛奶</button>
+                  <button type="button" class="small" data-card-preset="lavender">薰衣草</button>
+                  <button type="button" class="small" data-card-preset="night-cocoa">可可夜色</button>
+                  <button type="button" class="small" data-card-preset="sakura">櫻花</button>
+                  <button type="button" class="small" data-card-preset="christmas">聖誕</button>
+                  <button type="button" class="small" data-card-preset="halloween">萬聖</button>
+                </div>
+              </div>
             </div>
 
             <div class="ctrl-group">
-              <div class="ctrl-label">字體與文字可讀性</div>
+              <div class="ctrl-label">範圍與版型</div>
               <div class="ctrl-row">
-                <button type="button" class="small" data-card-font="sans">黑體俐落</button>
-                <button type="button" class="small" data-card-font="serif">宋體明體</button>
-                <button type="button" class="small" data-card-font="rounded">圓體可愛</button>
-                <button type="button" class="small" data-card-font="hand">手寫手帳</button>
+                <button type="button" class="small" data-card-scope="week">單週</button>
+                <button type="button" class="small" data-card-scope="month">整月</button>
+                <span class="ctrl-mini">尺寸：</span>
+                <button type="button" class="small" data-card-size="story">9:16 限動</button>
+                <button type="button" class="small" data-card-size="square">1:1 貼文</button>
+              </div>
+              <div id="cardWeekPicker" class="ctrl-row ctrl-sub"></div>
+              <div class="ctrl-row">
+                <button type="button" class="small" data-card-layout="minimal">極簡</button>
+                <button type="button" class="small" data-card-layout="list">條列</button>
+                <button type="button" class="small" data-card-layout="calendar">月曆</button>
+                <span class="ctrl-mini">星期：</span>
+                <button type="button" class="small" data-card-weekday="jp">日月火</button>
+                <button type="button" class="small" data-card-weekday="zh">日一二</button>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-mini">語氣：</span>
+                <button type="button" class="small" data-card-mode="maid">女僕版</button>
+                <button type="button" class="small" data-card-mode="fan">推活版</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <div class="ctrl-label">字體與顏色</div>
+              <div class="ctrl-row">
+                <button type="button" class="small" data-card-font="serif">明體</button>
+                <button type="button" class="small" data-card-font="rounded">圓體</button>
+                <button type="button" class="small" data-card-font="hand">手寫</button>
+                <button type="button" class="small" data-card-font="sans">黑體</button>
               </div>
               <div class="ctrl-row">
                 <span class="ctrl-mini">標題：</span>
@@ -315,27 +313,27 @@
                 <button type="button" class="small" data-card-bodysize="l">L</button>
               </div>
               <div class="ctrl-row">
-                <button type="button" class="small" data-card-textcolor="dark">深可可字</button>
-                <button type="button" class="small" data-card-textcolor="light">純白字</button>
-                <label class="color-picker-label">自選字色 <input id="cardCustomTextColor" type="color" value="#5a3c31" aria-label="自選文字顏色"></label>
-                <label class="pick-pill"><input id="cardOpt_textGlow" type="checkbox"> ✨ 文字發光</label>
+                <button type="button" class="small" data-card-textcolor="light">白字</button>
+                <button type="button" class="small" data-card-textcolor="dark">深字</button>
+                <label class="color-picker-label">自選字色 <input id="cardCustomTextColor" type="color" value="#fffdf9" aria-label="自選文字顏色"></label>
+                <label class="pick-pill"><input id="cardOpt_textGlow" type="checkbox" checked> 文字陰影</label>
               </div>
               <label class="slider-row">
-                <span>文字底框透明度 <strong id="cardOpacityVal">72%</strong></span>
-                <input id="cardOpacitySlider" type="range" min="0" max="80" step="2" value="72">
+                <span>文字底框 <strong id="cardOpacityVal">0%</strong></span>
+                <input id="cardOpacitySlider" type="range" min="0" max="80" step="2" value="0">
               </label>
             </div>
 
             <div class="ctrl-group">
-              <div class="ctrl-label">顯示內容</div>
+              <div class="ctrl-label">顯示項目</div>
               <div class="ctrl-checks">
-                <label class="pick-pill"><input id="cardOpt_showHeader" type="checkbox" checked> 抬頭標題</label>
                 <label class="pick-pill"><input id="cardOpt_showTimes" type="checkbox" checked> 班別時間</label>
-                <label class="pick-pill"><input id="cardOpt_showAnimal" type="checkbox" checked> 獸設</label>
-                <label class="pick-pill"><input id="cardOpt_showIg" type="checkbox" checked> IG 帳號</label>
-                <label class="pick-pill"><input id="cardOpt_showEvents" type="checkbox" checked> 活動標記</label>
-                <label class="pick-pill"><input id="cardOpt_showBrand" type="checkbox" checked> 站名小字</label>
-                <label class="pick-pill"><input id="cardOpt_showQr" type="checkbox" checked> 個人 QR Code</label>
+                <label class="pick-pill"><input id="cardOpt_showHeader" type="checkbox"> 女僕抬頭</label>
+                <label class="pick-pill"><input id="cardOpt_showEvents" type="checkbox"> 活動名稱</label>
+                <label class="pick-pill"><input id="cardOpt_showAnimal" type="checkbox"> 獸設</label>
+                <label class="pick-pill"><input id="cardOpt_showIg" type="checkbox"> IG 帳號</label>
+                <label class="pick-pill"><input id="cardOpt_showBrand" type="checkbox"> 站名小字</label>
+                <label class="pick-pill"><input id="cardOpt_showQr" type="checkbox"> QR Code</label>
               </div>
             </div>
           </div>
@@ -344,7 +342,7 @@
     </dialog>
 
     <div class="footer">
-      Made with ♡ for MOFU｜v2.2.2｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
+      Made with ♡ for MOFU｜v2.3.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
     </div>
   </main>
 </body>

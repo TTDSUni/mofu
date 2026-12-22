@@ -995,10 +995,26 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
   background:transparent;
   cursor:pointer;
 }
-.file-pick-btn{
-  width:max-content;
+.file-drop-btn{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  width:100%;
+  padding:14px 12px;
+  border-radius:14px;
+  border:1.5px dashed var(--line);
+  background:var(--surface);
+  color:var(--ink);
   cursor:pointer;
+  text-align:center;
+  font-weight:700;
+  font-size:14px;
+  transition:.18s ease;
 }
+.file-drop-btn:hover{border-color:var(--ink);transform:translateY(-1px)}
+.file-drop-btn small{font-weight:400;font-size:12px}
 
 @media (max-width: 900px){
   .logo{font-size:52px}
