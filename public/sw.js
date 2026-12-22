@@ -1,17 +1,17 @@
-const VERSION = 'v2.2.0';
+const VERSION = 'v2.2.1';
 const STATIC_CACHE = `mofu-static-${VERSION}`;
 const API_CACHE = `mofu-api-${VERSION}`;
 
 const APP_SHELL = [
   '/',
-  '/styles.css?v=2.2.0',
-  '/theme-init.js?v=2.2.0',
-  '/qr.js?v=2.2.0',
-  '/card-generator.js?v=2.2.0',
-  '/app.js?v=2.2.0',
-  '/favicon.svg?v=2.2.0',
-  '/icon-192.png?v=2.2.0',
-  '/manifest.webmanifest?v=2.2.0'
+  '/styles.css?v=2.2.1',
+  '/theme-init.js?v=2.2.1',
+  '/qr.js?v=2.2.1',
+  '/card-generator.js?v=2.2.1',
+  '/app.js?v=2.2.1',
+  '/favicon.svg?v=2.2.1',
+  '/icon-192.png?v=2.2.1',
+  '/manifest.webmanifest?v=2.2.1'
 ];
 
 self.addEventListener('install', event => {

@@ -1,5 +1,6 @@
-/* MOFU Personal Schedule Card & Fan Oshi Card Canvas Generator (Stage B)
- * Pure frontend Canvas rendering, zero uploads, zero external CDNs/fonts.
+/* MOFU Personal Schedule Card & Fan Oshi Card Canvas Generator
+ * Supports Monthly & Weekly schedules, Minimal IG Story layout, 8 procedural presets,
+ * local photo upload (EXIF-aware, zero uploads), 4 system font stacks, and pure-JS QR code.
  */
 (() => {
   'use strict';
@@ -8,10 +9,12 @@
 
   const DEFAULT_PREFS = {
     cardMode: 'maid',       // 'maid' | 'fan'
+    scope: 'month',         // 'month' | 'week'
     size: 'story',          // 'story' (1080x1920) | 'square' (1080x1080)
-    layout: 'list',         // 'list' | 'calendar'
+    layout: 'list',         // 'list' | 'calendar' | 'minimal'
+    weekdayStyle: 'zh',     // 'zh' (日一二) | 'jp' (日月火水木金土)
     bgType: 'preset',       // 'preset' | 'solid' | 'upload'
-    bgPreset: 'milk-tea',   // 'milk-tea' | 'strawberry' | 'lavender' | 'night-cocoa' | 'sakura' | 'christmas' | 'halloween'
+    bgPreset: 'milk-tea',   // 'milk-tea' | 'strawberry' | 'lavender' | 'night-cocoa' | 'moonlight' | 'sakura' | 'christmas' | 'halloween'
     solidColor: '#f6ede4',
     photoFit: 'cover',      // 'cover' | 'contain'
     photoZoom: 100,         // 100..250
@@ -20,9 +23,11 @@
     panelOpacity: 72,       // 0..80
     textColorMode: 'dark',  // 'dark' | 'light' | 'custom'
     textColor: '#5a3c31',
+    textGlow: false,
     fontStyle: 'sans',      // 'sans' | 'serif' | 'rounded' | 'hand'
     titleSize: 'm',         // 's' | 'm' | 'l'
     bodySize: 'm',          // 's' | 'm' | 'l'
+    showHeader: true,
     showTimes: true,
     showAnimal: true,
     showIg: true,
@@ -40,11 +45,12 @@
 
   const TITLE_SCALES = { s: 0.88, m: 1.0, l: 1.14 };
   const BODY_SCALES = { s: 0.88, m: 1.0, l: 1.12 };
-
-  const DARK_PRESETS = new Set(['night-cocoa', 'halloween']);
+  const DARK_PRESETS = new Set(['night-cocoa', 'halloween', 'moonlight']);
 
   let prefs = loadPrefs();
   let currentCtx = null;
+  let monthWeeks = [];
+  let selectedWeekIdx = 0;
   let uploadedBitmap = null;
   let uploadedFilename = '';
   let renderTimer = null;
@@ -63,6 +69,9 @@
         if (!FONT_STACKS[merged.fontStyle]) merged.fontStyle = 'sans';
         if (!TITLE_SCALES[merged.titleSize]) merged.titleSize = 'm';
         if (!BODY_SCALES[merged.bodySize]) merged.bodySize = 'm';
+        if (!['month', 'week'].includes(merged.scope)) merged.scope = 'month';
+        if (!['list', 'calendar', 'minimal'].includes(merged.layout)) merged.layout = 'list';
+        if (!['zh', 'jp'].includes(merged.weekdayStyle)) merged.weekdayStyle = 'zh';
         return merged;
       }
     } catch (e) {}
@@ -121,6 +130,92 @@
     if (prefs.textColorMode === 'light') return '#fffdf9';
     if (prefs.textColorMode === 'dark') return '#5a3c31';
     return /^#[0-9a-f]{6}$/i.test(prefs.textColor) ? prefs.textColor : '#5a3c31';
+  }
+
+  function pickEventEmoji(item) {
+    const evNames = (item.events || []).map(e => e.name).join(' ');
+    const shiftStr = (item.shiftCodes || []).join(' ');
+    if (/跨年|煙火|除夕|新年/.test(evNames) || shiftStr.includes('跨') || item.date.endsWith('-12-31')) return '🎇';
+    if (/聖誕|耶誕|xmas|christmas/i.test(evNames)) return '🎄';
+    if (/生誕|生日|birthday/i.test(evNames)) return '🎂';
+    if (/萬聖|halloween/i.test(evNames)) return '🎃';
+    if (/櫻花|春|sakura/i.test(evNames)) return '🌸';
+    if (/睡衣|晚安|星/.test(evNames)) return '🌙';
+    if (evNames) return '🎀';
+    return '';
+  }
+
+  function buildMonthWeeks(ctx) {
+    const weeks = [];
+    let bucket = [];
+    for (const day of ctx.allDaysInMonth) {
+      if (day.dow === 0 && bucket.length) {
+        weeks.push(bucket);
+        bucket = [];
+      }
+      bucket.push(day);
+    }
+    if (bucket.length) weeks.push(bucket);
+
+    const shiftMap = new Map(ctx.shiftsByDate.map(s => [s.date, s]));
+    return weeks.map((days, index) => {
+      const first = days[0];
+      const last = days[days.length - 1];
+      const m = ctx.month + 1;
+      const shifts = days.map(d => shiftMap.get(d.date)).filter(Boolean);
+      const label = first.dayNum === last.dayNum
+        ? `${m}/${first.dayNum}`
+        : `${m}/${first.dayNum}–${m}/${last.dayNum}`;
+      return {
+        index,
+        label,
+        startDate: first.date,
+        endDate: last.date,
+        days,
+        shifts
+      };
+    });
+  }
+
+  function pickInitialWeekIndex(weeks, todayStr) {
+    if (!weeks.length) return 0;
+    const todayWeek = weeks.findIndex(w => todayStr >= w.startDate && todayStr <= w.endDate);
+    if (todayWeek >= 0 && weeks[todayWeek].shifts.length > 0) return todayWeek;
+    if (todayWeek >= 0) {
+      const nextWithShifts = weeks.findIndex((w, i) => i >= todayWeek && w.shifts.length > 0);
+      if (nextWithShifts >= 0) return nextWithShifts;
+      return todayWeek;
+    }
+    const firstWithShifts = weeks.findIndex(w => w.shifts.length > 0);
+    return firstWithShifts >= 0 ? firstWithShifts : 0;
+  }
+
+  function getActiveWeek() {
+    if (!monthWeeks.length) return null;
+    const idx = Math.max(0, Math.min(monthWeeks.length - 1, selectedWeekIdx));
+    return monthWeeks[idx];
+  }
+
+  function getActiveItems() {
+    if (!currentCtx) return [];
+    if (prefs.scope === 'week') {
+      const wk = getActiveWeek();
+      return wk ? wk.shifts : [];
+    }
+    return currentCtx.shiftsByDate;
+  }
+
+  function getActiveDays() {
+    if (!currentCtx) return [];
+    if (prefs.scope === 'week') {
+      const wk = getActiveWeek();
+      return wk ? wk.days : [];
+    }
+    return currentCtx.allDaysInMonth;
+  }
+
+  function getWeekdayText(item) {
+    return prefs.weekdayStyle === 'jp' ? (item.weekdayJp || item.weekday) : item.weekday;
   }
 
   function roundRectPath(ctx, x, y, w, h, r) {
@@ -188,6 +283,45 @@
     ctx.restore();
   }
 
+  function drawMoonPhase(ctx, cx, cy, r, phase) {
+    // phase: -1..1 (0 = full moon, negative = upper crescent, positive = lower crescent)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    const moonGrad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+    moonGrad.addColorStop(0, '#eef2f7');
+    moonGrad.addColorStop(0.65, '#c4cbd6');
+    moonGrad.addColorStop(1, '#8b93a6');
+    ctx.fillStyle = moonGrad;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+    // Subtle procedural crater shadows
+    const craters = [
+      [-0.28, -0.18, 0.22, 0.16],
+      [0.24, 0.14, 0.26, 0.14],
+      [-0.08, 0.34, 0.16, 0.14],
+      [0.32, -0.26, 0.14, 0.12]
+    ];
+    for (const [ox, oy, cr, alpha] of craters) {
+      ctx.fillStyle = `rgba(54, 62, 82, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(cx + ox * r, cy + oy * r, cr * r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Shadow mask for crescent/gibbous phase
+    if (Math.abs(phase) > 0.05) {
+      ctx.fillStyle = '#070b1a';
+      ctx.beginPath();
+      const offsetY = phase * r * 1.45;
+      ctx.arc(cx, cy - offsetY, r * 1.06, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawPresetBackground(ctx, W, H, preset) {
     const grad = ctx.createLinearGradient(0, 0, W * 0.35, H);
     if (preset === 'milk-tea') {
@@ -214,7 +348,6 @@
       grad.addColorStop(1, '#f3c6d8');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
-      // Soft polka dots
       ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
       for (let y = 40; y < H; y += 90) {
         for (let x = ((y / 90) % 2) * 45; x < W; x += 90) {
@@ -233,7 +366,6 @@
       grad.addColorStop(1, '#d9c8ef');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
-      // Subtle diamond lattice
       ctx.strokeStyle = 'rgba(155, 130, 196, 0.16)';
       ctx.lineWidth = 2;
       const step = 76;
@@ -265,6 +397,46 @@
       ctx.lineWidth = 3;
       roundRectPath(ctx, 30, 30, W - 60, H - 60, 36);
       ctx.stroke();
+    } else if (preset === 'moonlight') {
+      const nightGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 80, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      nightGrad.addColorStop(0, '#121a35');
+      nightGrad.addColorStop(0.55, '#090d1f');
+      nightGrad.addColorStop(1, '#040610');
+      ctx.fillStyle = nightGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle deterministic starfield
+      for (let i = 0; i < 65; i++) {
+        const sx = ((i * 197 + 43) % 997) / 997 * W;
+        const sy = ((i * 313 + 71) % 991) / 991 * H;
+        const sr = (i % 4 === 0) ? 2.4 : 1.3;
+        ctx.fillStyle = `rgba(220, 232, 255, ${0.18 + (i % 5) * 0.08})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Vertical moon phase sequence down the center
+      const phases = H > W
+        ? [
+            [0.18, 0.62, 0.72],
+            [0.31, 0.82, 0.42],
+            [0.48, 1.0, 0],
+            [0.65, 0.82, -0.42],
+            [0.78, 0.62, -0.72]
+          ]
+        : [
+            [0.24, 0.72, 0.52],
+            [0.5, 1.0, 0],
+            [0.76, 0.72, -0.52]
+          ];
+      const baseR = H > W ? 102 : 90;
+      for (const [yf, rf, ph] of phases) {
+        ctx.save();
+        ctx.globalAlpha = ph === 0 ? 0.82 : 0.62;
+        drawMoonPhase(ctx, W * 0.5, H * yf, baseR * rf, ph);
+        ctx.restore();
+      }
     } else if (preset === 'sakura') {
       grad.addColorStop(0, '#fff7f9');
       grad.addColorStop(0.55, '#fde4ee');
@@ -286,7 +458,6 @@
       grad.addColorStop(1, '#dfebe1');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
-      // Festive border frame
       ctx.strokeStyle = 'rgba(184, 86, 98, 0.42)';
       ctx.lineWidth = 5;
       roundRectPath(ctx, 28, 28, W - 56, H - 56, 36);
@@ -309,7 +480,6 @@
       grad.addColorStop(1, '#171022');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
-      // Subtle crescent moon top right
       ctx.save();
       ctx.fillStyle = 'rgba(255, 214, 128, 0.42)';
       ctx.beginPath();
@@ -344,7 +514,6 @@
     roundRectPath(ctx, 30, 30, W - 60, H - 60, 36);
     ctx.stroke();
 
-    // Giant maid icon watermark
     if (icon) {
       ctx.save();
       ctx.globalAlpha = darkSolid ? 0.14 : 0.16;
@@ -366,8 +535,7 @@
       drawPresetBackground(ctx, W, H, prefs.bgPreset);
       return;
     }
-    // Neutral backdrop for contain mode
-    ctx.fillStyle = '#241b18';
+    ctx.fillStyle = '#181414';
     ctx.fillRect(0, 0, W, H);
 
     const iw = uploadedBitmap.width;
@@ -390,6 +558,28 @@
       out = out.slice(0, -1);
     }
     return out + '…';
+  }
+
+  function fillTextWithOptionalGlow(ctx, text, x, y, ink, inkLight) {
+    if (!prefs.textGlow) {
+      ctx.fillStyle = ink;
+      ctx.fillText(text, x, y);
+      return;
+    }
+    // 雙層光暈陰影：底層對比輪廓 + 外層柔和發光（仿 IG 限動文字發光效果）
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.shadowColor = inkLight ? 'rgba(0, 0, 0, 0.72)' : 'rgba(255, 255, 255, 0.92)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2;
+    ctx.fillText(text, x, y);
+
+    ctx.shadowColor = inkLight ? 'rgba(255, 255, 255, 0.85)' : 'rgba(255, 255, 255, 0.95)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 0;
+    ctx.fillText(text, x, y);
+    ctx.restore();
   }
 
   function drawCard() {
@@ -417,18 +607,22 @@
       drawPresetBackground(ctx, W, H, prefs.bgPreset);
     }
 
-    // 2. Colors & Typography
+    // 2. Theme & Typography
     const fontFamily = FONT_STACKS[prefs.fontStyle] || FONT_STACKS.sans;
     const titleScale = TITLE_SCALES[prefs.titleSize] || 1.0;
     const bodyScale = BODY_SCALES[prefs.bodySize] || 1.0;
     const ink = getActiveTextColor();
     const inkLight = isLightColor(ink);
     const [ir, ig, ib] = hexToRgb(ink);
-    const softInk = `rgba(${ir}, ${ig}, ${ib}, 0.74)`;
+    const softInk = `rgba(${ir}, ${ig}, ${ib}, 0.78)`;
     const subtleBorder = `rgba(${ir}, ${ig}, ${ib}, 0.22)`;
     const chipBg = inkLight ? 'rgba(255, 255, 255, 0.16)' : 'rgba(183, 143, 130, 0.16)';
     const accentBg = inkLight ? 'rgba(244, 168, 198, 0.28)' : 'rgba(246, 210, 224, 0.85)';
     const accentInk = inkLight ? '#ffe3ee' : '#8c4260';
+
+    const items = getActiveItems();
+    const activeWeek = getActiveWeek();
+    const isWeekly = prefs.scope === 'week' && !!activeWeek;
 
     // 3. Translucent Content Panel
     const padX = isStory ? 68 : 56;
@@ -442,7 +636,7 @@
     if (panelAlpha > 0) {
       ctx.save();
       ctx.fillStyle = inkLight
-        ? `rgba(26, 19, 17, ${panelAlpha})`
+        ? `rgba(22, 17, 16, ${panelAlpha})`
         : `rgba(255, 253, 249, ${panelAlpha})`;
       roundRectPath(ctx, panelX, panelY, panelW, panelH, 36);
       ctx.fill();
@@ -458,109 +652,129 @@
     const contentW = panelW - innerPadX * 2;
     let cursorY = panelY + innerPadY;
 
-    // 4. Header Section
-    const monthTitle = `${currentCtx.year} 年 ${currentCtx.month + 1} 月`;
+    // 4. Optional Header Section (always on for list/calendar, toggleable in minimal mode)
+    const showHeader = prefs.layout !== 'minimal' || prefs.showHeader;
+    const periodTitle = isWeekly
+      ? `${currentCtx.year} 年 ${activeWeek.label}`
+      : `${currentCtx.year} 年 ${currentCtx.month + 1} 月`;
     const isFan = prefs.cardMode === 'fan';
-    const eyebrowText = isFan
-      ? `MOFU 推活手帳 · ${monthTitle}`
-      : `MOFU MAID CAFÉ · ${monthTitle} 出勤班表`;
 
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = softInk;
-    ctx.font = `700 ${Math.round((isStory ? 24 : 20) * bodyScale)}px ${fontFamily}`;
-    ctx.fillText(eyebrowText, contentX, cursorY);
-    cursorY += Math.round((isStory ? 44 : 34) * bodyScale);
+    if (showHeader) {
+      const eyebrowText = isFan
+        ? `MOFU 推活手帳 · ${periodTitle}`
+        : `MOFU MAID CAFÉ · ${periodTitle} ${isWeekly ? '週班表' : '出勤班表'}`;
 
-    // Maid Name + Icon
-    const baseTitlePx = isStory ? 74 : 56;
-    let titlePx = Math.round(baseTitlePx * titleScale);
-    const fullNameLine = `${currentCtx.icon ? currentCtx.icon + ' ' : ''}${currentCtx.maid}`;
-    ctx.font = `800 ${titlePx}px ${fontFamily}`;
-    while (titlePx > 32 && ctx.measureText(fullNameLine).width > contentW) {
-      titlePx -= 2;
+      ctx.textAlign = prefs.layout === 'minimal' ? 'center' : 'left';
+      ctx.textBaseline = 'top';
+      const headerAnchorX = prefs.layout === 'minimal' ? contentX + contentW / 2 : contentX;
+      ctx.font = `700 ${Math.round((isStory ? 24 : 20) * bodyScale)}px ${fontFamily}`;
+      fillTextWithOptionalGlow(ctx, eyebrowText, headerAnchorX, cursorY, softInk, inkLight);
+      cursorY += Math.round((isStory ? 44 : 34) * bodyScale);
+
+      const baseTitlePx = isStory ? 74 : 56;
+      let titlePx = Math.round(baseTitlePx * titleScale);
+      const fullNameLine = `${currentCtx.icon ? currentCtx.icon + ' ' : ''}${currentCtx.maid}`;
       ctx.font = `800 ${titlePx}px ${fontFamily}`;
-    }
-    ctx.fillStyle = ink;
-    ctx.fillText(fullNameLine, contentX, cursorY);
-    cursorY += titlePx + (isStory ? 22 : 14);
-
-    // Metadata Pills (count + optional animal + optional IG)
-    const shiftCount = currentCtx.shiftsByDate.length;
-    const pills = [
-      {
-        text: isFan
-          ? (shiftCount ? `♡ 本月見她 ${shiftCount} 次` : '♡ 期待本月排班')
-          : `📅 本月 ${shiftCount} 個出勤日`,
-        accent: true
+      while (titlePx > 32 && ctx.measureText(fullNameLine).width > contentW) {
+        titlePx -= 2;
+        ctx.font = `800 ${titlePx}px ${fontFamily}`;
       }
-    ];
-    if (prefs.showAnimal && currentCtx.animal) {
-      pills.push({ text: `🐾 ${currentCtx.animal}`, accent: false });
-    }
-    if (prefs.showIg && currentCtx.ig) {
-      pills.push({ text: `IG @${currentCtx.ig}`, accent: false });
-    }
+      fillTextWithOptionalGlow(ctx, fullNameLine, headerAnchorX, cursorY, ink, inkLight);
+      cursorY += titlePx + (isStory ? 22 : 14);
 
-    const pillFontPx = Math.round((isStory ? 24 : 20) * bodyScale);
-    ctx.font = `700 ${pillFontPx}px ${fontFamily}`;
-    const pillH = Math.round(pillFontPx * 1.75);
-    let pxCursor = contentX;
-    let pyCursor = cursorY;
-    for (const pill of pills) {
-      const tw = ctx.measureText(pill.text).width;
-      const pw = Math.min(contentW, tw + 34);
-      if (pxCursor + pw > contentX + contentW + 2 && pxCursor > contentX) {
-        pxCursor = contentX;
-        pyCursor += pillH + 10;
+      if (prefs.layout === 'minimal') {
+        // Minimal mode: compact single centered subtitle line instead of heavy pills
+        const metaParts = [];
+        if (prefs.showAnimal && currentCtx.animal) metaParts.push(currentCtx.animal);
+        if (prefs.showIg && currentCtx.ig) metaParts.push(`@${currentCtx.ig}`);
+        if (metaParts.length) {
+          ctx.font = `600 ${Math.round((isStory ? 26 : 22) * bodyScale)}px ${fontFamily}`;
+          fillTextWithOptionalGlow(ctx, metaParts.join(' · '), headerAnchorX, cursorY, softInk, inkLight);
+          cursorY += Math.round((isStory ? 44 : 34) * bodyScale);
+        }
+      } else {
+        const shiftCount = items.length;
+        const unitLabel = isWeekly ? '本週' : '本月';
+        const pills = [
+          {
+            text: isFan
+              ? (shiftCount ? `♡ ${unitLabel}見她 ${shiftCount} 次` : `♡ 期待${unitLabel}排班`)
+              : `📅 ${unitLabel} ${shiftCount} 個出勤日`,
+            accent: true
+          }
+        ];
+        if (prefs.showAnimal && currentCtx.animal) {
+          pills.push({ text: `🐾 ${currentCtx.animal}`, accent: false });
+        }
+        if (prefs.showIg && currentCtx.ig) {
+          pills.push({ text: `IG @${currentCtx.ig}`, accent: false });
+        }
+
+        const pillFontPx = Math.round((isStory ? 24 : 20) * bodyScale);
+        ctx.font = `700 ${pillFontPx}px ${fontFamily}`;
+        const pillH = Math.round(pillFontPx * 1.75);
+        let pxCursor = contentX;
+        let pyCursor = cursorY;
+        for (const pill of pills) {
+          const tw = ctx.measureText(pill.text).width;
+          const pw = Math.min(contentW, tw + 34);
+          if (pxCursor + pw > contentX + contentW + 2 && pxCursor > contentX) {
+            pxCursor = contentX;
+            pyCursor += pillH + 10;
+          }
+          ctx.fillStyle = pill.accent ? accentBg : chipBg;
+          roundRectPath(ctx, pxCursor, pyCursor, pw, pillH, pillH / 2);
+          ctx.fill();
+          ctx.fillStyle = pill.accent ? accentInk : ink;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(truncateText(ctx, pill.text, pw - 28), pxCursor + 17, pyCursor + pillH / 2 + 1);
+          pxCursor += pw + 12;
+        }
+        cursorY = pyCursor + pillH + (isStory ? 26 : 18);
+
+        ctx.strokeStyle = subtleBorder;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(contentX, cursorY);
+        ctx.lineTo(contentX + contentW, cursorY);
+        ctx.stroke();
+        cursorY += isStory ? 28 : 18;
       }
-      ctx.fillStyle = pill.accent ? accentBg : chipBg;
-      roundRectPath(ctx, pxCursor, pyCursor, pw, pillH, pillH / 2);
-      ctx.fill();
-      ctx.fillStyle = pill.accent ? accentInk : ink;
-      ctx.textBaseline = 'middle';
-      ctx.fillText(truncateText(ctx, pill.text, pw - 28), pxCursor + 17, pyCursor + pillH / 2 + 1);
-      pxCursor += pw + 12;
     }
-    cursorY = pyCursor + pillH + (isStory ? 26 : 18);
 
-    // Divider
-    ctx.strokeStyle = subtleBorder;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(contentX, cursorY);
-    ctx.lineTo(contentX + contentW, cursorY);
-    ctx.stroke();
-    cursorY += isStory ? 28 : 18;
-
-    // 5. Footer Zone Calculation (reserve exact height so body NEVER overlaps footer!)
+    // 5. Footer Zone Calculation
     const qrSize = prefs.showQr ? (isStory ? 168 : 126) : 0;
     const footerH = prefs.showQr
       ? qrSize + 24
       : (prefs.showBrand ? (isStory ? 66 : 52) : 12);
     const footerTopY = panelY + panelH - innerPadY - footerH;
     const bodyTopY = cursorY;
-    const bodyH = Math.max(160, footerTopY - bodyTopY - (isStory ? 24 : 16));
+    const bodyH = Math.max(160, footerTopY - bodyTopY - (isStory ? 20 : 14));
 
-    // 6. Body Section (List OR Mini-Calendar)
-    if (prefs.layout === 'calendar') {
-      drawCalendarBody(ctx, contentX, bodyTopY, contentW, bodyH, {
-        isStory, fontFamily, bodyScale, ink, softInk, subtleBorder, chipBg, accentBg, accentInk
-      });
+    const theme = {
+      isStory, isWeekly, fontFamily, bodyScale, ink, inkLight, softInk, subtleBorder, chipBg, accentBg, accentInk
+    };
+
+    // 6. Body Section
+    if (prefs.layout === 'minimal') {
+      drawMinimalBody(ctx, contentX, bodyTopY, contentW, bodyH, items, theme);
+    } else if (prefs.layout === 'calendar') {
+      drawCalendarBody(ctx, contentX, bodyTopY, contentW, bodyH, getActiveDays(), theme);
     } else {
-      drawListBody(ctx, contentX, bodyTopY, contentW, bodyH, {
-        isStory, fontFamily, bodyScale, ink, softInk, subtleBorder, chipBg, accentBg, accentInk
-      });
+      drawListBody(ctx, contentX, bodyTopY, contentW, bodyH, items, theme);
     }
 
     // 7. Footer Section (Brand + QR)
     if (prefs.showBrand || prefs.showQr) {
-      ctx.strokeStyle = subtleBorder;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(contentX, footerTopY - 8);
-      ctx.lineTo(contentX + contentW, footerTopY - 8);
-      ctx.stroke();
+      if (prefs.layout !== 'minimal' || panelAlpha > 0.05) {
+        ctx.strokeStyle = subtleBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(contentX, footerTopY - 8);
+        ctx.lineTo(contentX + contentW, footerTopY - 8);
+        ctx.stroke();
+      }
 
       const textMaxW = prefs.showQr ? contentW - qrSize - 28 : contentW;
       ctx.textAlign = 'left';
@@ -568,29 +782,25 @@
       let fy = footerTopY + 12;
 
       if (prefs.showBrand) {
-        ctx.fillStyle = ink;
         ctx.font = `800 ${Math.round((isStory ? 26 : 22) * bodyScale)}px ${fontFamily}`;
-        ctx.fillText('🎀 沫芙班表手帳', contentX, fy);
+        fillTextWithOptionalGlow(ctx, '🎀 沫芙班表手帳', contentX, fy, ink, inkLight);
         fy += Math.round((isStory ? 38 : 30) * bodyScale);
-        ctx.fillStyle = softInk;
         ctx.font = `500 ${Math.round((isStory ? 20 : 17) * bodyScale)}px ${fontFamily}`;
-        ctx.fillText(truncateText(ctx, 'mofumaidcafe-unimade.com', textMaxW), contentX, fy);
+        fillTextWithOptionalGlow(ctx, truncateText(ctx, 'mofumaidcafe-unimade.com', textMaxW), contentX, fy, softInk, inkLight);
         fy += Math.round((isStory ? 30 : 24) * bodyScale);
       }
 
       if (prefs.layout === 'calendar' && prefs.showTimes && currentCtx.ruleSummary) {
-        ctx.fillStyle = softInk;
         ctx.font = `500 ${Math.round((isStory ? 18 : 15) * bodyScale)}px ${fontFamily}`;
         for (const line of currentCtx.ruleSummary.slice(0, 2)) {
           if (fy + 22 <= panelY + panelH - innerPadY) {
-            ctx.fillText(truncateText(ctx, line, textMaxW), contentX, fy);
+            fillTextWithOptionalGlow(ctx, truncateText(ctx, line, textMaxW), contentX, fy, softInk, inkLight);
             fy += isStory ? 24 : 20;
           }
         }
       } else if (prefs.showQr && fy + 24 <= panelY + panelH - innerPadY) {
-        ctx.fillStyle = softInk;
         ctx.font = `500 ${Math.round((isStory ? 18 : 16) * bodyScale)}px ${fontFamily}`;
-        ctx.fillText(truncateText(ctx, '掃描右側 QR 查看最新即時班表', textMaxW), contentX, fy + 4);
+        fillTextWithOptionalGlow(ctx, truncateText(ctx, '掃描右側 QR 查看最新即時班表', textMaxW), contentX, fy + 4, softInk, inkLight);
       }
 
       if (prefs.showQr && globalThis.MofuQR) {
@@ -614,15 +824,87 @@
     }
   }
 
-  function drawListBody(ctx, x, y, w, h, theme) {
-    const items = currentCtx.shiftsByDate;
+  // 極簡限動版型（參考圖風格：置中漂浮文字 + 星期 + 時段 + 活動圖示）
+  function drawMinimalBody(ctx, x, y, w, h, items, theme) {
+    const centerX = x + w / 2;
+    if (!items.length) {
+      ctx.save();
+      ctx.font = `700 ${Math.round(36 * theme.bodyScale)}px ${theme.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      fillTextWithOptionalGlow(
+        ctx,
+        theme.isWeekly ? '本週尚未登錄出勤班次' : '本月尚未登錄出勤班次',
+        centerX,
+        y + h / 2,
+        theme.softInk,
+        theme.inkLight
+      );
+      ctx.restore();
+      return;
+    }
+
+    const lines = items.map(item => {
+      const m = currentCtx.month + 1;
+      const wd = getWeekdayText(item);
+      const timePart = prefs.showTimes && item.compactTimeText
+        ? item.compactTimeText
+        : `${item.shiftLabel}班`;
+      const evEmoji = prefs.showEvents ? pickEventEmoji(item) : '';
+      return `${m}/${item.dayNum} ${wd} ${timePart}${evEmoji ? ' ' + evEmoji : ''}`;
+    });
+
+    const maxLinesSingleCol = theme.isStory ? 12 : 8;
+    const cols = lines.length > maxLinesSingleCol ? 2 : 1;
+    const colGap = 28;
+    const colW = (w - colGap * (cols - 1)) / cols;
+    const rowsPerCol = Math.ceil(lines.length / cols);
+
+    const idealFont = cols === 1
+      ? (lines.length <= 5 ? (theme.isStory ? 58 : 48) : (theme.isStory ? 44 : 36))
+      : (theme.isStory ? 34 : 26);
+    let fontPx = Math.round(idealFont * theme.bodyScale);
+
+    // 確保寬度不超出邊界
+    ctx.font = `600 ${fontPx}px ${theme.fontFamily}`;
+    for (const line of lines) {
+      while (fontPx > 20 && ctx.measureText(line).width > colW - 12) {
+        fontPx -= 2;
+        ctx.font = `600 ${fontPx}px ${theme.fontFamily}`;
+      }
+    }
+
+    // 確保總高度不超出可用區域，並垂直置中
+    const maxLineStep = Math.floor(h / rowsPerCol);
+    const desiredStep = Math.round(fontPx * (lines.length <= 5 ? 2.15 : 1.75));
+    const lineStep = Math.min(maxLineStep, desiredStep);
+    if (lineStep < fontPx * 1.25) {
+      fontPx = Math.max(18, Math.floor(lineStep / 1.25));
+      ctx.font = `600 ${fontPx}px ${theme.fontFamily}`;
+    }
+
+    const totalBlockH = lineStep * rowsPerCol;
+    const startY = y + Math.max(0, (h - totalBlockH) / 2) + lineStep / 2;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, idx) => {
+      const col = cols === 1 ? 0 : (idx < rowsPerCol ? 0 : 1);
+      const row = cols === 1 ? idx : (idx < rowsPerCol ? idx : idx - rowsPerCol);
+      const lx = cols === 1 ? centerX : x + col * (colW + colGap) + colW / 2;
+      const ly = startY + row * lineStep;
+      fillTextWithOptionalGlow(ctx, truncateText(ctx, line, colW), lx, ly, theme.ink, theme.inkLight);
+    });
+  }
+
+  function drawListBody(ctx, x, y, w, h, items, theme) {
     if (!items.length) {
       ctx.save();
       ctx.fillStyle = theme.softInk;
       ctx.font = `600 ${Math.round(30 * theme.bodyScale)}px ${theme.fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('本月尚未登錄出勤班次', x + w / 2, y + h / 2);
+      ctx.fillText(theme.isWeekly ? '本週尚未登錄出勤班次' : '本月尚未登錄出勤班次', x + w / 2, y + h / 2);
       ctx.restore();
       return;
     }
@@ -633,12 +915,12 @@
     const colW = (w - colGap * (cols - 1)) / cols;
     const rowsPerCol = Math.ceil(items.length / cols);
     const rowGap = rowsPerCol > 12 ? 8 : 12;
-    const maxRowH = cols === 1 ? (theme.isStory ? 104 : 84) : (theme.isStory ? 92 : 68);
+    const maxRowH = cols === 1 ? (theme.isStory ? 116 : 92) : (theme.isStory ? 92 : 68);
     const rowH = Math.max(40, Math.min(maxRowH, Math.floor((h - rowGap * (rowsPerCol - 1)) / rowsPerCol)));
 
     const compact = cols === 2 || rowH < 64;
-    const dateFontPx = Math.round(Math.min(rowH * 0.38, (compact ? 23 : 28) * theme.bodyScale));
-    const subFontPx = Math.round(Math.min(rowH * 0.28, (compact ? 17 : 21) * theme.bodyScale));
+    const dateFontPx = Math.round(Math.min(rowH * 0.36, (compact ? 23 : 30) * theme.bodyScale));
+    const subFontPx = Math.round(Math.min(rowH * 0.27, (compact ? 17 : 22) * theme.bodyScale));
 
     items.forEach((item, idx) => {
       const col = cols === 1 ? 0 : (idx < rowsPerCol ? 0 : 1);
@@ -646,7 +928,6 @@
       const rx = x + col * (colW + colGap);
       const ry = y + row * (rowH + rowGap);
 
-      // Row card background
       ctx.fillStyle = theme.chipBg;
       roundRectPath(ctx, rx, ry, colW, rowH, Math.min(18, rowH * 0.3));
       ctx.fill();
@@ -662,7 +943,6 @@
       const padR = 14;
       const innerW = colW - padL - padR;
 
-      // Shift pill on the right of line 1
       ctx.font = `800 ${Math.max(15, dateFontPx - 2)}px ${theme.fontFamily}`;
       const shiftText = `${item.shiftLabel}班`;
       const shiftPillW = Math.min(innerW * 0.44, ctx.measureText(shiftText).width + 24);
@@ -671,15 +951,12 @@
       const showSecondLine = (prefs.showTimes && item.timesText) || hasEvent;
       const line1Y = showSecondLine ? ry + rowH * 0.34 : ry + rowH * 0.5;
 
-      // Date text
-      ctx.fillStyle = theme.ink;
       ctx.font = `800 ${dateFontPx}px ${theme.fontFamily}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const dateStr = `${currentCtx.month + 1}/${item.dayNum}（${item.weekday}）`;
-      ctx.fillText(truncateText(ctx, dateStr, innerW - shiftPillW - 10), rx + padL, line1Y);
+      const dateStr = `${currentCtx.month + 1}/${item.dayNum}（${getWeekdayText(item)}）`;
+      fillTextWithOptionalGlow(ctx, truncateText(ctx, dateStr, innerW - shiftPillW - 10), rx + padL, line1Y, theme.ink, theme.inkLight);
 
-      // Shift pill
       const spx = rx + colW - padR - shiftPillW;
       const spy = line1Y - shiftPillH / 2;
       ctx.fillStyle = theme.accentBg;
@@ -690,21 +967,18 @@
       ctx.font = `800 ${Math.max(14, dateFontPx - 3)}px ${theme.fontFamily}`;
       ctx.fillText(truncateText(ctx, shiftText, shiftPillW - 10), spx + shiftPillW / 2, line1Y + 1);
 
-      // Second line: times + event name
       if (showSecondLine && rowH >= 48) {
         const parts = [];
         if (prefs.showTimes && item.timesText) parts.push(item.timesText);
         if (hasEvent) parts.push(`✦ ${item.events.map(e => e.name).join(' / ')}`);
         ctx.textAlign = 'left';
-        ctx.fillStyle = theme.softInk;
         ctx.font = `600 ${Math.max(13, subFontPx)}px ${theme.fontFamily}`;
-        ctx.fillText(truncateText(ctx, parts.join(' · '), innerW), rx + padL, ry + rowH * 0.72);
+        fillTextWithOptionalGlow(ctx, truncateText(ctx, parts.join(' · '), innerW), rx + padL, ry + rowH * 0.72, theme.softInk, theme.inkLight);
       }
     });
   }
 
-  function drawCalendarBody(ctx, x, y, w, h, theme) {
-    const days = currentCtx.allDaysInMonth;
+  function drawCalendarBody(ctx, x, y, w, h, days, theme) {
     if (!days.length) return;
 
     const headH = Math.round(38 * theme.bodyScale);
@@ -714,19 +988,23 @@
     const totalSlots = firstDow + days.length;
     const numRows = Math.ceil(totalSlots / 7);
     const availH = h - headH - 10;
-    const cellH = Math.max(54, Math.floor((availH - gap * (numRows - 1)) / numRows));
+    const maxCellH = numRows === 1 ? Math.min(availH, theme.isStory ? 280 : 210) : availH;
+    const cellH = Math.max(54, Math.min(maxCellH, Math.floor((availH - gap * (numRows - 1)) / numRows)));
+    const gridTotalH = headH + 10 + cellH * numRows + gap * (numRows - 1);
+    const topOffset = numRows === 1 ? Math.max(0, Math.floor((h - gridTotalH) / 2)) : 0;
 
-    // Weekday headers
-    const weekLabels = ['日', '一', '二', '三', '四', '五', '六'];
+    const weekLabels = prefs.weekdayStyle === 'jp'
+      ? ['日', '月', '火', '水', '木', '金', '土']
+      : ['日', '一', '二', '三', '四', '五', '六'];
     ctx.font = `700 ${Math.round(22 * theme.bodyScale)}px ${theme.fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let c = 0; c < 7; c++) {
       ctx.fillStyle = c === 3 ? theme.softInk : theme.ink;
-      ctx.fillText(weekLabels[c], x + c * (cellW + gap) + cellW / 2, y + headH / 2);
+      ctx.fillText(weekLabels[c], x + c * (cellW + gap) + cellW / 2, y + topOffset + headH / 2);
     }
 
-    const gridTop = y + headH + 10;
+    const gridTop = y + topOffset + headH + 10;
     const dayNumPx = Math.round(Math.min(cellH * 0.28, 24 * theme.bodyScale));
     const shiftPx = Math.round(Math.min(cellH * 0.28, 22 * theme.bodyScale));
     const subPx = Math.round(Math.min(cellH * 0.19, 15 * theme.bodyScale));
@@ -761,14 +1039,12 @@
         ctx.stroke();
       }
 
-      // Day number top-left
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = hasShift ? theme.accentInk : theme.softInk;
       ctx.font = `800 ${dayNumPx}px ${theme.fontFamily}`;
       ctx.fillText(String(day.dayNum), cx + 10, cy + 8);
 
-      // Event star top-right
       if (hasEvent) {
         ctx.textAlign = 'right';
         ctx.fillStyle = theme.accentInk;
@@ -776,7 +1052,6 @@
         ctx.fillText('✦', cx + cellW - 9, cy + 8);
       }
 
-      // Center status
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (day.closed) {
@@ -844,7 +1119,6 @@
         });
       }
 
-      // Downscale oversized mobile photos locally so canvas stays fast & smooth
       const maxDim = 2200;
       let finalBitmap = source;
       if (source.width > maxDim || source.height > maxDim) {
@@ -881,7 +1155,8 @@
     const sizeTag = prefs.size === 'story' ? '9x16' : '1x1';
     const modeTag = prefs.cardMode === 'fan' ? '推活卡' : '班表卡';
     const mStr = String(currentCtx.month + 1).padStart(2, '0');
-    const filename = `MOFU_${modeTag}_${currentCtx.maid}_${currentCtx.year}-${mStr}_${sizeTag}.png`;
+    const scopeTag = prefs.scope === 'week' ? `_W${selectedWeekIdx + 1}` : '';
+    const filename = `MOFU_${modeTag}_${currentCtx.maid}_${currentCtx.year}-${mStr}${scopeTag}_${sizeTag}.png`;
 
     const triggerDownload = (href, revokeLater) => {
       const a = document.createElement('a');
@@ -907,6 +1182,18 @@
     }
   }
 
+  function renderWeekPicker() {
+    const wrap = document.getElementById('cardWeekPicker');
+    if (!wrap) return;
+    wrap.classList.toggle('hidden', prefs.scope !== 'week');
+    if (prefs.scope !== 'week') return;
+    wrap.innerHTML = monthWeeks.map(w => {
+      const active = w.index === selectedWeekIdx ? 'active' : '';
+      const badge = w.shifts.length ? ` (${w.shifts.length})` : '';
+      return `<button type="button" class="small ${active}" data-card-week="${w.index}">${w.label}${badge}</button>`;
+    }).join('');
+  }
+
   function syncControlsFromPrefs() {
     const setActiveGroup = (attr, value) => {
       document.querySelectorAll(`#cardModal [${attr}]`).forEach(btn => {
@@ -915,8 +1202,10 @@
     };
 
     setActiveGroup('data-card-mode', prefs.cardMode);
+    setActiveGroup('data-card-scope', prefs.scope);
     setActiveGroup('data-card-size', prefs.size);
     setActiveGroup('data-card-layout', prefs.layout);
+    setActiveGroup('data-card-weekday', prefs.weekdayStyle);
     setActiveGroup('data-card-bgtype', prefs.bgType);
     setActiveGroup('data-card-preset', prefs.bgPreset);
     setActiveGroup('data-card-photofit', prefs.photoFit);
@@ -924,6 +1213,8 @@
     setActiveGroup('data-card-font', prefs.fontStyle);
     setActiveGroup('data-card-titlesize', prefs.titleSize);
     setActiveGroup('data-card-bodysize', prefs.bodySize);
+
+    renderWeekPicker();
 
     const togglePanel = (id, show) => {
       const el = document.getElementById(id);
@@ -964,7 +1255,7 @@
       }
     }
 
-    const checks = ['showTimes', 'showAnimal', 'showIg', 'showEvents', 'showBrand', 'showQr'];
+    const checks = ['showHeader', 'showTimes', 'showAnimal', 'showIg', 'showEvents', 'showBrand', 'showQr', 'textGlow'];
     for (const key of checks) {
       const el = document.getElementById('cardOpt_' + key);
       if (el) el.checked = !!prefs[key];
@@ -1007,13 +1298,31 @@
 
       let changed = false;
       if (btn.hasAttribute('data-card-mode')) { prefs.cardMode = btn.getAttribute('data-card-mode'); changed = true; }
+      if (btn.hasAttribute('data-card-scope')) { prefs.scope = btn.getAttribute('data-card-scope'); changed = true; }
+      if (btn.hasAttribute('data-card-week')) {
+        selectedWeekIdx = Number(btn.getAttribute('data-card-week')) || 0;
+        changed = true;
+      }
       if (btn.hasAttribute('data-card-size')) { prefs.size = btn.getAttribute('data-card-size'); changed = true; }
-      if (btn.hasAttribute('data-card-layout')) { prefs.layout = btn.getAttribute('data-card-layout'); changed = true; }
+      if (btn.hasAttribute('data-card-layout')) {
+        const nextLayout = btn.getAttribute('data-card-layout');
+        const prevLayout = prefs.layout;
+        prefs.layout = nextLayout;
+        // 切入極簡限動時給予參考圖感的初始美觀設定（仍可自由微調）
+        if (nextLayout === 'minimal' && prevLayout !== 'minimal') {
+          prefs.textGlow = true;
+          prefs.weekdayStyle = 'jp';
+          if (prefs.panelOpacity === DEFAULT_PREFS.panelOpacity) prefs.panelOpacity = 0;
+        } else if (nextLayout !== 'minimal' && prevLayout === 'minimal' && prefs.panelOpacity === 0) {
+          prefs.panelOpacity = DEFAULT_PREFS.panelOpacity;
+        }
+        changed = true;
+      }
+      if (btn.hasAttribute('data-card-weekday')) { prefs.weekdayStyle = btn.getAttribute('data-card-weekday'); changed = true; }
       if (btn.hasAttribute('data-card-bgtype')) { prefs.bgType = btn.getAttribute('data-card-bgtype'); changed = true; }
       if (btn.hasAttribute('data-card-preset')) {
         prefs.bgPreset = btn.getAttribute('data-card-preset');
         prefs.bgType = 'preset';
-        // 自動搭配深淺字色方便閱讀，使用者仍可手動切換
         prefs.textColorMode = DARK_PRESETS.has(prefs.bgPreset) ? 'light' : 'dark';
         changed = true;
       }
@@ -1088,7 +1397,6 @@
       }
     });
 
-    // Drag to reposition uploaded photo on preview
     const wrap = document.getElementById('cardPreviewWrap');
     if (wrap) {
       wrap.addEventListener('pointerdown', event => {
@@ -1129,6 +1437,8 @@
   function open(context) {
     currentCtx = context;
     prefs = loadPrefs();
+    monthWeeks = buildMonthWeeks(context);
+    selectedWeekIdx = pickInitialWeekIndex(monthWeeks, context.todayStr || '');
     bindEventsOnce();
     const titleEl = document.getElementById('cardModalTitle');
     if (titleEl) titleEl.textContent = `🎨 ${context.maid} · 個人班表卡`;

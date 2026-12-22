@@ -1,12 +1,13 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.2.0';
+  const APP_VERSION = '2.2.1';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
   const TW_OFFSET_MS = 8 * 3600000;
   const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+  const weekdaysJp = ['日', '月', '火', '水', '木', '金', '土'];
   const pad = n => String(n).padStart(2, '0');
 
   // [lightBg, lightBorder, darkBg, darkBorder, darkInk]
@@ -844,18 +845,43 @@
       grouped.get(rec.date).push(rec.shift);
     }
 
+    const formatCompactClock = mins => padClock(mins >= 1440 && mins > 1440 ? mins - 1440 : mins);
+
     const shiftsByDate = [...grouped].map(([date, shiftNames]) => {
       const d = parseDate(date);
       const defs = getShiftDefs(d);
+      const rules = getShiftRuleEntries(d);
       const unique = [...new Set(shiftNames)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
       const times = unique.map(code => defs.find(y => y[0] === code)?.[1] || '時間待確認');
+
+      // 合併相鄰時段為精簡區間（例：14:00~22:00、20:00~24:00、22:00~01:00）
+      const matchedRules = unique
+        .map(code => rules.find(r => r.code === code))
+        .filter(Boolean)
+        .sort((a, b) => a.begin - b.begin || a.finish - b.finish);
+      const blocks = [];
+      for (const r of matchedRules) {
+        const prev = blocks[blocks.length - 1];
+        if (prev && r.begin <= prev.finish) {
+          prev.finish = Math.max(prev.finish, r.finish);
+        } else {
+          blocks.push({ begin: r.begin, finish: r.finish });
+        }
+      }
+      const compactTimeText = blocks.length
+        ? blocks.map(b => `${padClock(b.begin)}~${formatCompactClock(b.finish)}`).join(' / ')
+        : times.join('、');
+
       return {
         date,
         dayNum: d.getDate(),
+        dow: d.getDay(),
         weekday: weekdays[d.getDay()],
+        weekdayJp: weekdaysJp[d.getDay()],
         shiftCodes: unique,
         shiftLabel: unique.join('+'),
         timesText: times.join('、'),
+        compactTimeText,
         events: eventsOn(date).map(e => ({ name: e.name, color: e.color }))
       };
     });
@@ -873,6 +899,8 @@
         date: dateStr,
         dayNum,
         dow: d.getDay(),
+        weekday: weekdays[d.getDay()],
+        weekdayJp: weekdaysJp[d.getDay()],
         closed,
         isHoliday: isHolidayMode(d),
         shiftCodes: codes,
@@ -898,6 +926,7 @@
       maid,
       year,
       month,
+      todayStr: getTaiwanDateStr(0),
       icon: getMaidIcon(maid),
       animal: profile?.animal || '',
       ig: profile?.ig || '',
@@ -1950,14 +1979,28 @@
   });
 
   function showSwUpdateBanner(reg) {
+    if (!reg || !reg.waiting) return;
     pendingSwRegistration = reg;
     const banner = document.getElementById('swUpdateBanner');
     if (banner) banner.hidden = false;
   }
 
+  function hideSwUpdateBanner() {
+    const banner = document.getElementById('swUpdateBanner');
+    if (banner) banner.hidden = true;
+  }
+
+  let userTriggeredSwReload = false;
+
   function applySwUpdate() {
+    hideSwUpdateBanner();
+    userTriggeredSwReload = true;
     if (pendingSwRegistration && pendingSwRegistration.waiting) {
       pendingSwRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      // 保底：若瀏覽器未觸發 controllerchange（例如已在其他分頁接管），仍確保重新整理
+      setTimeout(() => {
+        location.reload();
+      }, 1500);
     } else {
       location.reload();
     }
@@ -1966,7 +2009,7 @@
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     let reloadingForSw = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloadingForSw) return;
+      if (!userTriggeredSwReload || reloadingForSw) return;
       reloadingForSw = true;
       location.reload();
     });
@@ -1975,6 +2018,8 @@
       navigator.serviceWorker.register('/sw.js').then(reg => {
         if (reg.waiting && navigator.serviceWorker.controller) {
           showSwUpdateBanner(reg);
+        } else {
+          hideSwUpdateBanner();
         }
         reg.addEventListener('updatefound', () => {
           const installing = reg.installing;

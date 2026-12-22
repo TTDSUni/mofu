@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="version" content="2.2.0">
+  <meta name="version" content="2.2.1">
   <meta name="theme-color" content="#b78f82">
   <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、個人班表卡產生器、活動日曆、行事曆匯出與本月班表賓果。">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <link rel="canonical" href="https://mofumaidcafe-unimade.com/">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.2.0">
-  <link rel="alternate icon" href="/favicon.ico?v=2.2.0">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=2.2.0">
-  <link rel="manifest" href="/manifest.webmanifest?v=2.2.0">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.2.1">
+  <link rel="alternate icon" href="/favicon.ico?v=2.2.1">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=2.2.1">
+  <link rel="manifest" href="/manifest.webmanifest?v=2.2.1">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mofumaidcafe-unimade.com/">
   <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
   <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數、個人班表卡與一鍵加入手機行事曆。">
-  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.0">
+  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.1">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="沫芙 MOFU 女僕咖啡廳女僕出勤手帳預覽卡片">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.0">
+  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.2.1">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,11 +42,11 @@
     }
   }
   </script>
-  <script src="/theme-init.js?v=2.2.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=2.2.0">
-  <script src="/qr.js?v=2.2.0" defer></script>
-  <script src="/card-generator.js?v=2.2.0" defer></script>
-  <script src="/app.js?v=2.2.0" defer></script>
+  <script src="/theme-init.js?v=2.2.1"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.2.1">
+  <script src="/qr.js?v=2.2.1" defer></script>
+  <script src="/card-generator.js?v=2.2.1" defer></script>
+  <script src="/app.js?v=2.2.1" defer></script>
 </head>
 <body>
   <main class="page">
@@ -214,7 +214,12 @@
 
           <div class="card-gen-controls">
             <div class="ctrl-group">
-              <div class="ctrl-label">卡片版本與尺寸</div>
+              <div class="ctrl-label">範圍、版本與版型</div>
+              <div class="ctrl-row">
+                <button type="button" class="small" data-card-scope="month">📅 整月班表</button>
+                <button type="button" class="small" data-card-scope="week">🗓️ 單週班表</button>
+              </div>
+              <div id="cardWeekPicker" class="ctrl-row ctrl-sub hidden"></div>
               <div class="ctrl-row">
                 <button type="button" class="small" data-card-mode="maid">🎀 女僕班表卡</button>
                 <button type="button" class="small" data-card-mode="fan">♥ 客人推活卡</button>
@@ -226,6 +231,12 @@
               <div class="ctrl-row">
                 <button type="button" class="small" data-card-layout="list">📋 日期條列</button>
                 <button type="button" class="small" data-card-layout="calendar">📅 小月曆格</button>
+                <button type="button" class="small" data-card-layout="minimal">✨ 極簡限動</button>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-mini">星期：</span>
+                <button type="button" class="small" data-card-weekday="zh">中文（日一二）</button>
+                <button type="button" class="small" data-card-weekday="jp">日文（日月火）</button>
               </div>
             </div>
 
@@ -243,6 +254,7 @@
                   <button type="button" class="small" data-card-preset="strawberry">草莓牛奶</button>
                   <button type="button" class="small" data-card-preset="lavender">薰衣草</button>
                   <button type="button" class="small" data-card-preset="night-cocoa">可可夜色</button>
+                  <button type="button" class="small" data-card-preset="moonlight">🌑 月相夜空</button>
                   <button type="button" class="small" data-card-preset="sakura">🌸 櫻花</button>
                   <button type="button" class="small" data-card-preset="christmas">❄️ 聖誕</button>
                   <button type="button" class="small" data-card-preset="halloween">🌙 萬聖</button>
@@ -307,6 +319,7 @@
                 <button type="button" class="small" data-card-textcolor="dark">深可可字</button>
                 <button type="button" class="small" data-card-textcolor="light">純白字</button>
                 <label class="color-picker-label">自選字色 <input id="cardCustomTextColor" type="color" value="#5a3c31" aria-label="自選文字顏色"></label>
+                <label class="pick-pill"><input id="cardOpt_textGlow" type="checkbox"> ✨ 文字發光</label>
               </div>
               <label class="slider-row">
                 <span>文字底框透明度 <strong id="cardOpacityVal">72%</strong></span>
@@ -317,10 +330,11 @@
             <div class="ctrl-group">
               <div class="ctrl-label">顯示內容</div>
               <div class="ctrl-checks">
+                <label class="pick-pill"><input id="cardOpt_showHeader" type="checkbox" checked> 抬頭標題</label>
                 <label class="pick-pill"><input id="cardOpt_showTimes" type="checkbox" checked> 班別時間</label>
                 <label class="pick-pill"><input id="cardOpt_showAnimal" type="checkbox" checked> 獸設</label>
                 <label class="pick-pill"><input id="cardOpt_showIg" type="checkbox" checked> IG 帳號</label>
-                <label class="pick-pill"><input id="cardOpt_showEvents" type="checkbox" checked> 活動日標記</label>
+                <label class="pick-pill"><input id="cardOpt_showEvents" type="checkbox" checked> 活動標記</label>
                 <label class="pick-pill"><input id="cardOpt_showBrand" type="checkbox" checked> 站名小字</label>
                 <label class="pick-pill"><input id="cardOpt_showQr" type="checkbox" checked> 個人 QR Code</label>
               </div>
@@ -331,7 +345,7 @@
     </dialog>
 
     <div class="footer">
-      Made with ♡ for MOFU｜v2.2.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
+      Made with ♡ for MOFU｜v2.2.1｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
     </div>
   </main>
 </body>

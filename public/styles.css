@@ -797,7 +797,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
   font-size:12px;
   letter-spacing:.04em;
 }
-.hidden{display:none !important}
+.hidden,[hidden]{display:none !important}
 
 .mofu-dialog{
   border:1.5px solid var(--line);
