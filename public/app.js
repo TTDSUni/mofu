@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.2.1';
+  const APP_VERSION = '2.2.2';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';

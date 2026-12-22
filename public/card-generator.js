@@ -1,5 +1,5 @@
 /* MOFU Personal Schedule Card & Fan Oshi Card Canvas Generator
- * Supports Monthly & Weekly schedules, Minimal IG Story layout, 8 procedural presets,
+ * Supports Monthly & Weekly schedules, Minimal IG Story layout, 7 procedural presets,
  * local photo upload (EXIF-aware, zero uploads), 4 system font stacks, and pure-JS QR code.
  */
 (() => {
@@ -14,7 +14,7 @@
     layout: 'list',         // 'list' | 'calendar' | 'minimal'
     weekdayStyle: 'zh',     // 'zh' (日一二) | 'jp' (日月火水木金土)
     bgType: 'preset',       // 'preset' | 'solid' | 'upload'
-    bgPreset: 'milk-tea',   // 'milk-tea' | 'strawberry' | 'lavender' | 'night-cocoa' | 'moonlight' | 'sakura' | 'christmas' | 'halloween'
+    bgPreset: 'milk-tea',   // 'milk-tea' | 'strawberry' | 'lavender' | 'night-cocoa' | 'sakura' | 'christmas' | 'halloween'
     solidColor: '#f6ede4',
     photoFit: 'cover',      // 'cover' | 'contain'
     photoZoom: 100,         // 100..250
@@ -45,7 +45,8 @@
 
   const TITLE_SCALES = { s: 0.88, m: 1.0, l: 1.14 };
   const BODY_SCALES = { s: 0.88, m: 1.0, l: 1.12 };
-  const DARK_PRESETS = new Set(['night-cocoa', 'halloween', 'moonlight']);
+  const VALID_PRESETS = new Set(['milk-tea', 'strawberry', 'lavender', 'night-cocoa', 'sakura', 'christmas', 'halloween']);
+  const DARK_PRESETS = new Set(['night-cocoa', 'halloween']);
 
   let prefs = loadPrefs();
   let currentCtx = null;
@@ -66,6 +67,7 @@
         merged.photoZoom = Math.max(100, Math.min(250, Number(merged.photoZoom) || 100));
         merged.photoX = Math.max(0, Math.min(100, Number(merged.photoX) || 50));
         merged.photoY = Math.max(0, Math.min(100, Number(merged.photoY) || 50));
+        if (!VALID_PRESETS.has(merged.bgPreset)) merged.bgPreset = 'milk-tea';
         if (!FONT_STACKS[merged.fontStyle]) merged.fontStyle = 'sans';
         if (!TITLE_SCALES[merged.titleSize]) merged.titleSize = 'm';
         if (!BODY_SCALES[merged.bodySize]) merged.bodySize = 'm';
@@ -283,45 +285,6 @@
     ctx.restore();
   }
 
-  function drawMoonPhase(ctx, cx, cy, r, phase) {
-    // phase: -1..1 (0 = full moon, negative = upper crescent, positive = lower crescent)
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.clip();
-
-    const moonGrad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
-    moonGrad.addColorStop(0, '#eef2f7');
-    moonGrad.addColorStop(0.65, '#c4cbd6');
-    moonGrad.addColorStop(1, '#8b93a6');
-    ctx.fillStyle = moonGrad;
-    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-
-    // Subtle procedural crater shadows
-    const craters = [
-      [-0.28, -0.18, 0.22, 0.16],
-      [0.24, 0.14, 0.26, 0.14],
-      [-0.08, 0.34, 0.16, 0.14],
-      [0.32, -0.26, 0.14, 0.12]
-    ];
-    for (const [ox, oy, cr, alpha] of craters) {
-      ctx.fillStyle = `rgba(54, 62, 82, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(cx + ox * r, cy + oy * r, cr * r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Shadow mask for crescent/gibbous phase
-    if (Math.abs(phase) > 0.05) {
-      ctx.fillStyle = '#070b1a';
-      ctx.beginPath();
-      const offsetY = phase * r * 1.45;
-      ctx.arc(cx, cy - offsetY, r * 1.06, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   function drawPresetBackground(ctx, W, H, preset) {
     const grad = ctx.createLinearGradient(0, 0, W * 0.35, H);
     if (preset === 'milk-tea') {
@@ -397,46 +360,6 @@
       ctx.lineWidth = 3;
       roundRectPath(ctx, 30, 30, W - 60, H - 60, 36);
       ctx.stroke();
-    } else if (preset === 'moonlight') {
-      const nightGrad = ctx.createRadialGradient(W * 0.5, H * 0.48, 80, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-      nightGrad.addColorStop(0, '#121a35');
-      nightGrad.addColorStop(0.55, '#090d1f');
-      nightGrad.addColorStop(1, '#040610');
-      ctx.fillStyle = nightGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle deterministic starfield
-      for (let i = 0; i < 65; i++) {
-        const sx = ((i * 197 + 43) % 997) / 997 * W;
-        const sy = ((i * 313 + 71) % 991) / 991 * H;
-        const sr = (i % 4 === 0) ? 2.4 : 1.3;
-        ctx.fillStyle = `rgba(220, 232, 255, ${0.18 + (i % 5) * 0.08})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Vertical moon phase sequence down the center
-      const phases = H > W
-        ? [
-            [0.18, 0.62, 0.72],
-            [0.31, 0.82, 0.42],
-            [0.48, 1.0, 0],
-            [0.65, 0.82, -0.42],
-            [0.78, 0.62, -0.72]
-          ]
-        : [
-            [0.24, 0.72, 0.52],
-            [0.5, 1.0, 0],
-            [0.76, 0.72, -0.52]
-          ];
-      const baseR = H > W ? 102 : 90;
-      for (const [yf, rf, ph] of phases) {
-        ctx.save();
-        ctx.globalAlpha = ph === 0 ? 0.82 : 0.62;
-        drawMoonPhase(ctx, W * 0.5, H * yf, baseR * rf, ph);
-        ctx.restore();
-      }
     } else if (preset === 'sakura') {
       grad.addColorStop(0, '#fff7f9');
       grad.addColorStop(0.55, '#fde4ee');

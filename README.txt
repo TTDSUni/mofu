@@ -1,4 +1,4 @@
-MOFU 沫芙｜女僕出勤手帳（v2.2.1）
+MOFU 沫芙｜女僕出勤手帳（v2.2.2）
 
 專案結構（Cloudflare Workers）：
 - worker.js                    ：Cloudflare Worker 後端代理、嚴格安全標頭、版本號長快取與正式網域轉址
@@ -18,7 +18,7 @@ MOFU 沫芙｜女僕出勤手帳（v2.2.1）
 
 部署方式：
 - 部署命令：npx wrangler deploy
-- 改版更新快取：同步遞增 index.html 的 ?v=2.2.1、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
+- 改版更新快取：同步遞增 index.html 的 ?v=2.2.2、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
 - wrangler.jsonc 環境變數（vars）：
   * INDEX_GID    ：月份索引分頁 gid（必填，控制多月份班表對應）
   * EVENT_GID    ：活動索引分頁 gid（選填，未設定時不顯示活動功能）
