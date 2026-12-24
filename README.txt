@@ -1,13 +1,15 @@
-MOFU 沫芙｜女僕出勤手帳（v2.3.0）
+MOFU 沫芙｜女僕出勤手帳（v2.4.0）
 
 專案結構（Cloudflare Workers）：
 - worker.js                    ：Cloudflare Worker 後端代理、嚴格安全標頭、版本號長快取與正式網域轉址
 - wrangler.jsonc               ：Cloudflare Workers 設定檔與 Google Sheet 分頁 gid
-- public/index.html            ：主頁面結構、PWA、班表卡產生器與 SEO/OG 標記
+- public/index.html            ：主頁面結構、PWA、班表卡產生器、iPhone Scriptable 小工具說明與 SEO/OG 標記
 - public/styles.css            ：介面樣式（淺／深色活動色票、班表卡介面與 prefers-reduced-motion）
 - public/theme-init.js         ：頁面載入前同步套用深淺色主題（防止閃白）
 - public/qr.js                 ：純前端零相依 ISO/IEC 18004 QR Code 產生器
 - public/card-generator.js     ：女僕端／客人版個人班表卡 Canvas 產生器（預設自選照片＋單週極簡、不上傳照片）
+- public/mofu-widget.js        ：iOS Scriptable 桌面與鎖定畫面小工具原始腳本（讀現有公開 API、自動深淺色、主推倒數、離線快取）
+- public/mofu-widget.scriptable：可直接匯入 Scriptable 的 `.scriptable` 設定檔
 - public/app.js                ：前端互動邏輯、別名搜尋篩選、CSV 解析、日曆匯出、賓果與離線／更新提示
 - public/manifest.webmanifest  ：PWA 安裝設定檔
 - public/sw.js                 ：PWA Service Worker（HTML & API 網路優先、版本化靜態檔快取優先）
@@ -18,7 +20,7 @@ MOFU 沫芙｜女僕出勤手帳（v2.3.0）
 
 部署方式：
 - 部署命令：npx wrangler deploy
-- 改版更新快取：同步遞增 index.html 的 ?v=2.3.0、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
+- 改版更新快取：同步遞增 index.html 的 ?v=2.4.0、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
 - wrangler.jsonc 環境變數（vars）：
   * INDEX_GID    ：月份索引分頁 gid（必填，控制多月份班表對應）
   * EVENT_GID    ：活動索引分頁 gid（選填，未設定時不顯示活動功能）

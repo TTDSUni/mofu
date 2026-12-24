@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="version" content="2.3.0">
+  <meta name="version" content="2.4.0">
   <meta name="theme-color" content="#b78f82">
-  <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、個人班表卡產生器、活動日曆、行事曆匯出與本月班表賓果。">
+  <meta name="description" content="沫芙 MOFU 女僕咖啡廳非官方出勤查詢手帳：今日明日出勤、月曆查班、女僕檔案、個人班表卡產生器、iPhone 桌面小工具、活動日曆、行事曆匯出與本月班表賓果。">
   <title>沫芙 MOFU｜女僕出勤手帳</title>
   <link rel="canonical" href="https://mofumaidcafe-unimade.com/">
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.3.0">
-  <link rel="alternate icon" href="/favicon.ico?v=2.3.0">
-  <link rel="apple-touch-icon" href="/icon-192.png?v=2.3.0">
-  <link rel="manifest" href="/manifest.webmanifest?v=2.3.0">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.4.0">
+  <link rel="alternate icon" href="/favicon.ico?v=2.4.0">
+  <link rel="apple-touch-icon" href="/icon-192.png?v=2.4.0">
+  <link rel="manifest" href="/manifest.webmanifest?v=2.4.0">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mofumaidcafe-unimade.com/">
   <meta property="og:title" content="沫芙 MOFU｜女僕出勤手帳">
   <meta property="og:description" content="快速查詢今日與本月女僕出勤、店內活動、收藏主推倒數、個人班表卡與一鍵加入手機行事曆。">
-  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.3.0">
+  <meta property="og:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.4.0">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="沫芙 MOFU 女僕咖啡廳女僕出勤手帳預覽卡片">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.3.0">
+  <meta name="twitter:image" content="https://mofumaidcafe-unimade.com/og-image.png?v=2.4.0">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -42,11 +42,11 @@
     }
   }
   </script>
-  <script src="/theme-init.js?v=2.3.0"></script>
-  <link rel="stylesheet" href="/styles.css?v=2.3.0">
-  <script src="/qr.js?v=2.3.0" defer></script>
-  <script src="/card-generator.js?v=2.3.0" defer></script>
-  <script src="/app.js?v=2.3.0" defer></script>
+  <script src="/theme-init.js?v=2.4.0"></script>
+  <link rel="stylesheet" href="/styles.css?v=2.4.0">
+  <script src="/qr.js?v=2.4.0" defer></script>
+  <script src="/card-generator.js?v=2.4.0" defer></script>
+  <script src="/app.js?v=2.4.0" defer></script>
 </head>
 <body>
   <main class="page">
@@ -92,6 +92,7 @@
       <span id="publicSyncState" aria-live="polite">↻ 正在連線…</span>
       <div class="inline-actions">
         <span id="eventStatus" role="status" aria-live="polite">活動讀取中…</span>
+        <button type="button" class="small" data-action="open-widget-modal">iPhone 桌面小工具</button>
         <button type="button" class="small" data-action="refresh-all">↻ 重新同步</button>
       </div>
     </div>
@@ -341,8 +342,44 @@
       </div>
     </dialog>
 
+    <dialog id="widgetModal" class="mofu-dialog widget-dialog" aria-labelledby="widgetModalTitle">
+      <div class="modal-inner">
+        <div class="modal-head">
+          <div>
+            <h2 id="widgetModalTitle">iPhone 桌面小工具</h2>
+            <div class="muted hint">透過免費 App「Scriptable」在 iPhone 桌面與鎖定畫面直接顯示今日班表</div>
+          </div>
+          <button type="button" class="modal-close" data-action="close-modal" data-modal="widgetModal" aria-label="關閉桌面小工具說明">✕</button>
+        </div>
+
+        <div class="widget-fav-box">
+          <label for="widgetFavInput" class="ctrl-label">追蹤女僕（選填）</label>
+          <input id="widgetFavInput" type="text" class="search-input" placeholder="例如：要,光蕗（留空則顯示全店今日班表）" autocomplete="off">
+          <div class="muted hint">已自動帶入你在本站收藏的女僕，今日出勤會以 ★ 標示置頂，沒班時顯示下次出勤倒數。</div>
+        </div>
+
+        <div class="widget-actions">
+          <button type="button" class="active" data-action="download-scriptable">下載 .scriptable 檔</button>
+          <button type="button" class="small" data-action="copy-scriptable">複製腳本程式碼</button>
+          <a class="small widget-direct-link" href="/mofu-widget.scriptable" download="MOFU-Widget.scriptable">原始檔案</a>
+        </div>
+        <div id="widgetActionStatus" class="muted hint widget-status" aria-live="polite"></div>
+
+        <ol class="widget-steps">
+          <li>到 App Store 安裝免費的 <strong>Scriptable</strong>（免註冊帳號）。</li>
+          <li>點上方「下載 .scriptable 檔」，在 Safari 右下角下載項目（或「檔案」App）點開 → 分享至 <strong>Scriptable</strong> 即可匯入；也可直接點「複製腳本程式碼」，開 Scriptable 點右上角 <code>+</code> 貼上。</li>
+          <li>回到 iPhone 桌面長按空白處 → 左上角 <code>+</code> → 搜尋 <strong>Scriptable</strong> → 選小／中／大尺寸（亦支援鎖定畫面矩形小工具）加入。</li>
+          <li>長按小工具 →「編輯小工具」→ <code>Script</code> 選 <strong>MOFU 今日班表</strong>；日後想改追蹤名單，可在 <code>Parameter</code> 欄位直接輸入名字（逗號隔開）。</li>
+        </ol>
+
+        <div class="note widget-pwa-note">
+          不想多裝 App？用 Safari 開啟本站，點底部「分享 → 加入主畫面」，就能直接把手帳圖示放到手機桌面。
+        </div>
+      </div>
+    </dialog>
+
     <div class="footer">
-      Made with ♡ for MOFU｜v2.3.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
+      Made with ♡ for MOFU｜v2.4.0｜非官方粉絲製作｜班表與活動資訊請以店家正式公告為準
     </div>
   </main>
 </body>

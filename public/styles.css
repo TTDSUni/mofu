@@ -1016,6 +1016,59 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .file-drop-btn:hover{border-color:var(--ink);transform:translateY(-1px)}
 .file-drop-btn small{font-weight:400;font-size:12px}
 
+.widget-dialog{max-width:560px}
+.widget-fav-box{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:14px;
+  border-radius:14px;
+  background:var(--note-bg);
+  border:1px solid var(--border-soft);
+  margin-bottom:14px;
+}
+.widget-fav-box .search-input{max-width:none;width:100%}
+.widget-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  margin-bottom:8px;
+}
+.widget-direct-link{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:7px 12px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:var(--btn-bg);
+  color:var(--ink-soft);
+  text-decoration:none;
+  font-size:12px;
+  font-weight:700;
+}
+.widget-direct-link:hover{border-color:var(--accent);color:var(--ink)}
+.widget-status{min-height:18px;margin-bottom:10px}
+.widget-steps{
+  margin:0 0 14px;
+  padding-left:20px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  font-size:13px;
+  line-height:1.65;
+  color:var(--ink);
+}
+.widget-steps code{
+  padding:1px 6px;
+  border-radius:6px;
+  background:var(--note-bg);
+  border:1px solid var(--border-soft);
+  font-size:12px;
+}
+.widget-pwa-note{margin-top:0}
+
 @media (max-width: 900px){
   .logo{font-size:52px}
   .menu-ribbon{font-size:28px}

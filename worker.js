@@ -26,6 +26,10 @@ function withAssetCacheHeaders(res, url) {
   const p = url.pathname;
   if (p === '/sw.js' || p === '/' || p.endsWith('.html')) {
     next.headers.set('Cache-Control', 'no-cache');
+  } else if (p.endsWith('.scriptable')) {
+    next.headers.set('Content-Type', 'application/octet-stream');
+    next.headers.set('Content-Disposition', 'attachment; filename="MOFU-Widget.scriptable"');
+    next.headers.set('Cache-Control', 'no-cache');
   } else if (url.searchParams.has('v') && /\.(?:css|js|svg|png|ico|webmanifest)$/i.test(p)) {
     next.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   }

@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.3.0';
+  const APP_VERSION = '2.4.0';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -830,6 +830,108 @@
     closeModal('dateModal');
     closeModal('maidModal');
     closeModal('cardModal');
+    closeModal('widgetModal');
+  }
+
+  let widgetScriptTemplate = null;
+
+  function setWidgetStatus(msg) {
+    const el = document.getElementById('widgetActionStatus');
+    if (el) el.textContent = msg;
+  }
+
+  function openWidgetModal() {
+    const input = document.getElementById('widgetFavInput');
+    if (input) {
+      input.value = [...favMaids].filter(name => !isMaidHidden(name)).join(',');
+    }
+    setWidgetStatus('');
+    openModal('widgetModal');
+  }
+
+  function parseWidgetFavInput() {
+    const input = document.getElementById('widgetFavInput');
+    const raw = input ? String(input.value || '').trim() : '';
+    if (!raw) return [];
+    const seen = new Set();
+    const out = [];
+    for (const part of raw.split(/[、,，\n/|｜]+/)) {
+      const name = normalizeMaidName(part.trim());
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        out.push(name);
+      }
+    }
+    return out;
+  }
+
+  async function buildCustomizedWidgetScript() {
+    if (!widgetScriptTemplate) {
+      const res = await fetch(`/mofu-widget.js?v=${APP_VERSION}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      widgetScriptTemplate = await res.text();
+    }
+    const favs = parseWidgetFavInput();
+    return widgetScriptTemplate.replace(
+      'const DEFAULT_FAVS = [];',
+      `const DEFAULT_FAVS = ${JSON.stringify(favs)};`
+    );
+  }
+
+  async function downloadScriptableBundle() {
+    setWidgetStatus('正在準備 .scriptable 檔案…');
+    try {
+      const scriptWithHeader = await buildCustomizedWidgetScript();
+      const scriptBody = scriptWithHeader.replace(
+        /^\/\/ Variables used by Scriptable\.\n\/\/ These must be at the very top of the file\. Do not edit\.\n\/\/ icon-color:[^\n]*\n/,
+        ''
+      );
+      const bundle = {
+        always_run_in_app: false,
+        icon: { color: 'brown', glyph: 'calendar-alt' },
+        name: 'MOFU 今日班表',
+        script: scriptBody,
+        share_sheet_inputs: []
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2) + '\n'], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'MOFU-Widget.scriptable';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const favs = parseWidgetFavInput();
+      setWidgetStatus(
+        favs.length
+          ? `已下載 MOFU-Widget.scriptable（已內建追蹤：${favs.join('、')}）`
+          : '已下載 MOFU-Widget.scriptable，在「檔案」或 Safari 下載項目點開即可匯入 Scriptable'
+      );
+    } catch (err) {
+      setWidgetStatus('下載失敗，請改點「原始檔案」或「複製腳本程式碼」');
+    }
+  }
+
+  async function copyScriptableCode(btnEl) {
+    setWidgetStatus('正在準備腳本程式碼…');
+    try {
+      const code = await buildCustomizedWidgetScript();
+      await navigator.clipboard.writeText(code);
+      if (btnEl) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = '✓ 已複製程式碼';
+        setTimeout(() => { btnEl.textContent = orig; }, 1800);
+      }
+      const favs = parseWidgetFavInput();
+      setWidgetStatus(
+        favs.length
+          ? `已複製程式碼（已內建追蹤：${favs.join('、')}），請到 Scriptable 點右上角 + 貼上`
+          : '已複製程式碼，請開啟 Scriptable 點右上角 + 建立新腳本並貼上'
+      );
+    } catch (err) {
+      setWidgetStatus('無法自動複製，請改點「下載 .scriptable 檔」或「原始檔案」');
+    }
   }
 
   function openCardGenerator(maid) {
@@ -1882,6 +1984,15 @@
       case 'open-card-generator':
         openCardGenerator(target.dataset.maid);
         break;
+      case 'open-widget-modal':
+        openWidgetModal();
+        break;
+      case 'download-scriptable':
+        downloadScriptableBundle();
+        break;
+      case 'copy-scriptable':
+        copyScriptableCode(target);
+        break;
       case 'apply-sw-update':
         applySwUpdate();
         break;
@@ -1926,7 +2037,7 @@
     });
   }
 
-  ['dateModal', 'maidModal'].forEach(id => {
+  ['dateModal', 'maidModal', 'widgetModal'].forEach(id => {
     const dialog = document.getElementById(id);
     if (dialog) {
       dialog.addEventListener('click', event => {
