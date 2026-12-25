@@ -1,0 +1,230 @@
+:root{
+  --w-bg:#faf5ee;
+  --w-card:#f1e7db;
+  --w-ink:#3b2f2a;
+  --w-soft:#7e6b60;
+  --w-accent:#a87467;
+  --w-hi:#b4566b;
+  --w-hi-bg:#f8e2e8;
+  --w-border:#e5d8ca;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --w-bg:#1c1817;
+    --w-card:#292321;
+    --w-ink:#f3ece6;
+    --w-soft:#b5a59b;
+    --w-accent:#dda497;
+    --w-hi:#f2a4b5;
+    --w-hi-bg:#3e242c;
+    --w-border:#362e2b;
+  }
+}
+:root[data-theme="dark"]{
+  --w-bg:#1c1817;
+  --w-card:#292321;
+  --w-ink:#f3ece6;
+  --w-soft:#b5a59b;
+  --w-accent:#dda497;
+  --w-hi:#f2a4b5;
+  --w-hi-bg:#3e242c;
+  --w-border:#362e2b;
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;
+  padding:0;
+  min-height:100%;
+  background:var(--w-bg);
+  color:var(--w-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body{
+  display:flex;
+  min-height:100dvh;
+}
+.hidden,[hidden]{display:none !important}
+.widget-shell{
+  width:100%;
+  min-height:100dvh;
+  padding:12px 14px 10px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.w-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.w-brand{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:6px 8px;
+  min-width:0;
+}
+.w-title{
+  font-size:15px;
+  font-weight:800;
+  color:var(--w-accent);
+  text-decoration:none;
+  letter-spacing:.02em;
+  white-space:nowrap;
+}
+.w-date{
+  font-size:12px;
+  font-weight:700;
+  color:var(--w-soft);
+  white-space:nowrap;
+}
+.w-date.is-special{
+  color:var(--w-hi);
+}
+.w-head-actions{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  flex-shrink:0;
+}
+.w-icon-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:26px;
+  height:26px;
+  border-radius:8px;
+  border:1px solid var(--w-border);
+  background:var(--w-card);
+  color:var(--w-soft);
+  text-decoration:none;
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
+  padding:0;
+}
+.w-icon-btn:hover{
+  color:var(--w-ink);
+  border-color:var(--w-accent);
+}
+.w-events{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.w-event-pill{
+  display:inline-block;
+  padding:2px 8px;
+  border-radius:999px;
+  background:var(--w-hi-bg);
+  color:var(--w-hi);
+  font-size:11px;
+  font-weight:700;
+  line-height:1.4;
+}
+.w-body{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.w-row{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  line-height:1.45;
+}
+.w-shift-badge{
+  flex-shrink:0;
+  padding:2px 7px;
+  border-radius:6px;
+  background:var(--w-card);
+  color:var(--w-accent);
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.w-names{
+  font-size:13px;
+  color:var(--w-ink);
+  word-break:break-word;
+}
+.w-fav-name{
+  color:var(--w-hi);
+  font-weight:700;
+}
+.w-empty{
+  font-size:13px;
+  color:var(--w-soft);
+  padding:2px 0;
+}
+.w-closed{
+  font-size:14px;
+  font-weight:700;
+  color:var(--w-accent);
+}
+.w-tomorrow{
+  padding-top:8px;
+  border-top:1px solid var(--w-border);
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.w-subhead{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px;
+}
+.w-subtitle{
+  font-size:12px;
+  font-weight:800;
+  color:var(--w-accent);
+}
+.w-subdate{
+  font-size:11px;
+  font-weight:600;
+  color:var(--w-soft);
+}
+.w-foot{
+  margin-top:auto;
+  padding-top:6px;
+  border-top:1px solid var(--w-border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.w-fav-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px 10px;
+  min-width:0;
+}
+.w-fav-link{
+  font-size:11px;
+  font-weight:700;
+  color:var(--w-hi);
+  text-decoration:none;
+}
+.w-fav-link:hover{
+  text-decoration:underline;
+}
+.w-meta{
+  margin-left:auto;
+  font-size:11px;
+  color:var(--w-soft);
+  white-space:nowrap;
+}
+@media (max-width: 300px){
+  .widget-shell{padding:10px 10px 8px;gap:6px}
+  .w-title{font-size:13px}
+  .w-date{font-size:11px}
+  .w-shift-badge{font-size:10px;padding:2px 5px}
+  .w-names{font-size:12px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{transition:none !important;animation:none !important}
+}

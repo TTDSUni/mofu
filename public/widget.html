@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="version" content="2.5.0">
+  <meta name="theme-color" content="#faf5ee">
+  <title>MOFU 今日班表小工具</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2.5.0">
+  <link rel="stylesheet" href="/widget.css?v=2.5.0">
+  <script src="/widget.js?v=2.5.0" defer></script>
+</head>
+<body>
+  <main id="widgetRoot" class="widget-shell" aria-live="polite">
+    <header class="w-head">
+      <div class="w-brand">
+        <a id="wOpenSite" class="w-title" href="/" target="_top">MOFU 今日班表</a>
+        <span id="wDateBadge" class="w-date">讀取中…</span>
+      </div>
+      <div class="w-head-actions">
+        <button id="wRefreshBtn" type="button" class="w-icon-btn" aria-label="重新同步班表" title="重新同步">↻</button>
+        <a id="wFullLink" class="w-icon-btn" href="/" target="_top" aria-label="開啟完整手帳" title="開啟完整手帳">↗</a>
+      </div>
+    </header>
+
+    <div id="wEvents" class="w-events" hidden></div>
+    <section id="wTodayBody" class="w-body">
+      <div class="w-empty">正在讀取今日班表…</div>
+    </section>
+
+    <section id="wTomorrowBox" class="w-tomorrow" hidden>
+      <div class="w-subhead">
+        <span class="w-subtitle">明日預告</span>
+        <span id="wTomorrowDate" class="w-subdate"></span>
+      </div>
+      <div id="wTomorrowBody" class="w-body"></div>
+    </section>
+
+    <footer class="w-foot">
+      <div id="wFavBar" class="w-fav-bar"></div>
+      <span id="wMeta" class="w-meta">沫芙班表手帳</span>
+    </footer>
+  </main>
+</body>
+</html>

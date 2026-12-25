@@ -1028,6 +1028,26 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
   margin-bottom:14px;
 }
 .widget-fav-box .search-input{max-width:none;width:100%}
+.widget-platform-tabs{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:12px;
+}
+.widget-theme-row{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin-bottom:10px;
+}
+.widget-url-input{
+  max-width:none;
+  width:100%;
+  font-size:12px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  margin-bottom:10px;
+}
 .widget-actions{
   display:flex;
   flex-wrap:wrap;

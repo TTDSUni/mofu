@@ -24,7 +24,7 @@ function withAssetCacheHeaders(res, url) {
   const next = withSecurityHeaders(res);
   if (next.status !== 200) return next;
   const p = url.pathname;
-  if (p === '/sw.js' || p === '/' || p.endsWith('.html')) {
+  if (p === '/sw.js' || p === '/' || p === '/widget' || p === '/widget/' || p.endsWith('.html')) {
     next.headers.set('Cache-Control', 'no-cache');
   } else if (p.endsWith('.scriptable')) {
     next.headers.set('Content-Type', 'application/octet-stream');
@@ -228,6 +228,12 @@ export default {
           { status: 502, headers: textHeaders }
         ));
       }
+    }
+
+    if (url.pathname === '/widget' || url.pathname === '/widget/') {
+      const widgetUrl = new URL('/widget.html', url.origin);
+      const widgetRes = await env.ASSETS.fetch(new Request(widgetUrl.toString(), { method: request.method, headers: request.headers }));
+      return withAssetCacheHeaders(widgetRes, url);
     }
 
     const assetRes = await env.ASSETS.fetch(request);

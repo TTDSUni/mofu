@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.4.0';
+  const APP_VERSION = '2.5.0';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -834,10 +834,86 @@
   }
 
   let widgetScriptTemplate = null;
+  let widgetPlatform = /android/i.test(navigator.userAgent || '') ? 'android' : 'ios';
+  let widgetTheme = 'auto';
 
   function setWidgetStatus(msg) {
     const el = document.getElementById('widgetActionStatus');
     if (el) el.textContent = msg;
+  }
+
+  function setAndroidWidgetStatus(msg) {
+    const el = document.getElementById('widgetAndroidStatus');
+    if (el) el.textContent = msg;
+  }
+
+  function setWidgetPlatform(platform) {
+    widgetPlatform = platform === 'android' ? 'android' : 'ios';
+    const tabIos = document.getElementById('widgetTabIos');
+    const tabAnd = document.getElementById('widgetTabAndroid');
+    const panelIos = document.getElementById('widgetPanelIos');
+    const panelAnd = document.getElementById('widgetPanelAndroid');
+    const isAnd = widgetPlatform === 'android';
+    if (tabIos) {
+      tabIos.classList.toggle('active', !isAnd);
+      tabIos.setAttribute('aria-selected', String(!isAnd));
+    }
+    if (tabAnd) {
+      tabAnd.classList.toggle('active', isAnd);
+      tabAnd.setAttribute('aria-selected', String(isAnd));
+    }
+    if (panelIos) panelIos.classList.toggle('hidden', isAnd);
+    if (panelAnd) panelAnd.classList.toggle('hidden', !isAnd);
+    if (isAnd) updateAndroidWidgetUrl();
+  }
+
+  function setWidgetTheme(theme) {
+    widgetTheme = ['light', 'dark'].includes(theme) ? theme : 'auto';
+    document.querySelectorAll('#widgetPanelAndroid [data-wtheme]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.wtheme === widgetTheme);
+    });
+    updateAndroidWidgetUrl();
+  }
+
+  function buildAndroidWidgetUrl() {
+    const origin = location.origin && location.origin !== 'null'
+      ? location.origin
+      : 'https://mofumaidcafe-unimade.com';
+    const url = new URL('/widget', origin);
+    const favs = parseWidgetFavInput();
+    if (favs.length) url.searchParams.set('fav', favs.join(','));
+    if (widgetTheme === 'light' || widgetTheme === 'dark') {
+      url.searchParams.set('theme', widgetTheme);
+    }
+    return url.toString();
+  }
+
+  function updateAndroidWidgetUrl() {
+    const fullUrl = buildAndroidWidgetUrl();
+    const input = document.getElementById('widgetAndroidUrl');
+    if (input) input.value = fullUrl;
+    const preview = document.getElementById('widgetPreviewLink');
+    if (preview) preview.href = fullUrl;
+  }
+
+  async function copyAndroidWidgetUrl(btnEl) {
+    const fullUrl = buildAndroidWidgetUrl();
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      if (btnEl) {
+        const orig = btnEl.textContent;
+        btnEl.textContent = '✓ 已複製網址';
+        setTimeout(() => { btnEl.textContent = orig; }, 1800);
+      }
+      setAndroidWidgetStatus('已複製小工具網址，請到桌面小工具 App 貼上即可。');
+    } catch (err) {
+      const input = document.getElementById('widgetAndroidUrl');
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      setAndroidWidgetStatus('請長按上方網址框手動複製。');
+    }
   }
 
   function openWidgetModal() {
@@ -846,6 +922,10 @@
       input.value = [...favMaids].filter(name => !isMaidHidden(name)).join(',');
     }
     setWidgetStatus('');
+    setAndroidWidgetStatus('');
+    setWidgetTheme(widgetTheme);
+    setWidgetPlatform(widgetPlatform);
+    updateAndroidWidgetUrl();
     openModal('widgetModal');
   }
 
@@ -1987,6 +2067,15 @@
       case 'open-widget-modal':
         openWidgetModal();
         break;
+      case 'set-widget-platform':
+        setWidgetPlatform(target.dataset.platform);
+        break;
+      case 'set-widget-theme':
+        setWidgetTheme(target.dataset.wtheme);
+        break;
+      case 'copy-android-widget-url':
+        copyAndroidWidgetUrl(target);
+        break;
       case 'download-scriptable':
         downloadScriptableBundle();
         break;
@@ -2034,6 +2123,13 @@
     searchInput.addEventListener('input', event => {
       maidQuery = event.target.value;
       renderMaidCards();
+    });
+  }
+
+  const widgetFavInputEl = document.getElementById('widgetFavInput');
+  if (widgetFavInputEl) {
+    widgetFavInputEl.addEventListener('input', () => {
+      updateAndroidWidgetUrl();
     });
   }
 
