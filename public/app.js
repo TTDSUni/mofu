@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.5.0';
+  const APP_VERSION = '2.5.1';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -75,8 +75,15 @@
   function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
   function isClosed(d) { return d.getDay() === 3; }
   function isHolidayMode(d, holidaysArr = data.holidays) { return isWeekend(d) || holidaysArr.includes(formatDate(d)); }
+  function hasSpecialSchedule(d) {
+    if (isClosed(d)) return false;
+    const day = formatDate(d);
+    const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
+    return source.some(r => r.scope === '特殊班制' && day >= r.start && day <= r.end);
+  }
   function calendarDayType(d, holidaysArr = data.holidays) {
     if (isClosed(d)) return '公休';
+    if (hasSpecialSchedule(d)) return '特殊班制';
     if (isWeekend(d)) return '週末';
     if (holidaysArr.includes(formatDate(d))) return '假日';
     return '平日';
@@ -234,15 +241,30 @@
     return `${padClock(rule.begin)}–翌日 ${padClock(rule.finish - 1440)}（${padClock(rule.finish)}）`;
   }
 
+  function sortShiftRules(list) {
+    const allHaveOrder = list.every(r => r.order !== null && r.order !== undefined);
+    return [...list].sort((a, b) => {
+      if (allHaveOrder && a.order !== b.order) return a.order - b.order;
+      return a.begin - b.begin || a.finish - b.finish || a.code.localeCompare(b.code, 'zh-Hant');
+    });
+  }
+
   function getShiftRuleEntries(d, holidaysArr = data.holidays) {
     if (isClosed(d)) return [];
-    const day = formatDate(d), base = isHolidayMode(d, holidaysArr) ? '假日' : '平日';
+    const day = formatDate(d);
     const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
-    const applicable = source.filter(r => r.scope === base || r.scope === '每日' || (r.scope === '指定日期' && day >= r.start && day <= r.end));
+    const special = source.filter(r => r.scope === '特殊班制' && day >= r.start && day <= r.end);
+    const dated = source.filter(r => r.scope === '指定日期' && day >= r.start && day <= r.end);
     const byCode = new Map();
-    for (const r of applicable.filter(x => x.scope !== '指定日期')) byCode.set(r.code, r);
-    for (const r of applicable.filter(x => x.scope === '指定日期')) byCode.set(r.code, r);
-    return [...byCode.values()].sort((a, b) => a.order - b.order || a.begin - b.begin || a.code.localeCompare(b.code, 'zh-Hant'));
+    if (special.length) {
+      for (const r of dated) byCode.set(r.code, r);
+      for (const r of special) byCode.set(r.code, r);
+    } else {
+      const base = isHolidayMode(d, holidaysArr) ? '假日' : '平日';
+      for (const r of source.filter(x => x.scope === base || x.scope === '每日')) byCode.set(r.code, r);
+      for (const r of dated) byCode.set(r.code, r);
+    }
+    return sortShiftRules([...byCode.values()]);
   }
 
   function getShiftDefs(d, shiftsArr = data.shifts, holidaysArr = data.holidays) {
@@ -671,9 +693,7 @@
     const el = document.getElementById('shiftRuleNote');
     if (!el) return;
     const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
-    const summarize = scope => source
-      .filter(r => r.scope === scope || r.scope === '每日')
-      .sort((a, b) => a.order - b.order || a.begin - b.begin)
+    const summarize = scope => sortShiftRules(source.filter(r => r.scope === scope || r.scope === '每日'))
       .map(r => `${r.code}班 ${formatShiftTime(r)}`)
       .join('、');
     const weekdayText = summarize('平日');
@@ -709,16 +729,19 @@
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i], get = k => pos[k] < 0 ? '' : String(r[pos[k]] || '').trim();
       if (!r.some(v => String(v || '').trim())) continue;
-      const scope = get('scope'), code = get('code'), startRaw = get('start'), endRaw = get('end');
-      if (!['平日', '假日', '每日', '指定日期'].includes(scope)) throw Error(`班別規則第 ${i + 1} 行適用範圍錯誤`);
+      let scope = get('scope');
+      if (scope === '指定日期(取代)' || scope === '指定日期（取代）') scope = '特殊班制';
+      const code = get('code'), startRaw = get('start'), endRaw = get('end');
+      if (!['平日', '假日', '每日', '指定日期', '特殊班制'].includes(scope)) throw Error(`班別規則第 ${i + 1} 行適用範圍錯誤`);
       if (!code || code.length > 16 || /[+＋,]/.test(code)) throw Error(`班別規則第 ${i + 1} 行班別代碼錯誤`);
-      const start = scope === '指定日期' ? normalizeEventDate(startRaw) : '';
-      const end = scope === '指定日期' ? normalizeEventDate(endRaw || startRaw) : '';
-      if (scope === '指定日期' && (!start || !end || end < start)) throw Error(`班別規則第 ${i + 1} 行日期錯誤`);
+      const needsDates = scope === '指定日期' || scope === '特殊班制';
+      const start = needsDates ? normalizeEventDate(startRaw) : '';
+      const end = needsDates ? normalizeEventDate(endRaw || startRaw) : '';
+      if (needsDates && (!start || !end || end < start)) throw Error(`班別規則第 ${i + 1} 行日期錯誤`);
       const begin = parseTime(get('begin'), i + 1), finish = parseTime(get('finish'), i + 1);
       if (finish <= begin) throw Error(`班別規則第 ${i + 1} 行結束時間必須晚於開始時間`);
-      const orderText = get('order'), order = orderText ? Number(orderText) : begin;
-      if (!Number.isFinite(order)) throw Error(`班別規則第 ${i + 1} 行排序需為數字`);
+      const orderText = get('order'), order = orderText ? Number(orderText) : null;
+      if (order !== null && !Number.isFinite(order)) throw Error(`班別規則第 ${i + 1} 行排序需為數字`);
       const key = [scope, start, end, code].join('|');
       if (unique.has(key)) throw Error(`班別規則第 ${i + 1} 行重複定義：${code}`);
       unique.add(key);
@@ -1410,7 +1433,7 @@
     document.getElementById('dateTitle').textContent = `${dateName(selected)} · 出勤名單`;
     document.getElementById('dateType').textContent = isClosed(d)
       ? '週三固定公休'
-      : (isHolidayMode(d) ? '假日班制' : '平日班制');
+      : (hasSpecialSchedule(d) ? '特殊班制' : (isHolidayMode(d) ? '假日班制' : '平日班制'));
 
     const actions = document.getElementById('dayModalActions');
     const btns = [`<button type="button" class="small" data-action="copy-share-link" data-share-type="date" data-share-value="${escapeHtml(selected)}">🔗 複製分享連結</button>`];
@@ -2002,10 +2025,7 @@
     for (const rec of roster.shifts) {
       const d = parseDate(rec.date);
       if (isClosed(d)) continue;
-      const holiday = isWeekend(d) || roster.holidays.includes(rec.date);
-      const base = holiday ? '假日' : '平日';
-      const source = shiftRules === null ? BUILTIN_RULES : shiftRules;
-      const matching = source.filter(r => r.scope === base || r.scope === '每日' || (r.scope === '指定日期' && rec.date >= r.start && rec.date <= r.end));
+      const matching = getShiftRuleEntries(d, roster.holidays);
       if (!matching.some(r => r.code === rec.shift)) missing.add(`${rec.date} ${rec.shift}`);
     }
     return [...missing];

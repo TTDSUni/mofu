@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: brown; icon-glyph: calendar-alt;
 /*
- * 沫芙 MOFU｜iOS Scriptable 桌面小工具 (v2.4.0)
+ * 沫芙 MOFU｜iOS Scriptable 桌面小工具 (v2.5.1)
  * 資料來源：https://mofumaidcafe-unimade.com/ 公開班表 API（零維護、自動同步）
  *
  * 使用方式：
@@ -230,15 +230,18 @@ function parseShiftRulesCsv(raw) {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     const get = k => pos[k] < 0 ? '' : String(r[pos[k]] || '').trim();
-    const scope = get('scope');
+    let scope = get('scope');
+    if (scope === '指定日期(取代)' || scope === '指定日期（取代）') scope = '特殊班制';
     const code = get('code');
     const begin = parseTime(get('begin'));
     const finish = parseTime(get('finish'));
-    if (!scope || !code || begin === null || finish === null || finish <= begin) continue;
-    const start = scope === '指定日期' ? normalizeDateStr(get('start')) || '' : '';
-    const end = scope === '指定日期' ? normalizeDateStr(get('end') || get('start')) || '' : '';
+    if (!['平日', '假日', '每日', '指定日期', '特殊班制'].includes(scope) || !code || begin === null || finish === null || finish <= begin) continue;
+    const needsDates = scope === '指定日期' || scope === '特殊班制';
+    const start = needsDates ? normalizeDateStr(get('start')) || '' : '';
+    const end = needsDates ? normalizeDateStr(get('end') || get('start')) || '' : '';
+    if (needsDates && (!start || !end || end < start)) continue;
     const orderRaw = get('order');
-    const order = orderRaw && Number.isFinite(Number(orderRaw)) ? Number(orderRaw) : begin;
+    const order = orderRaw && Number.isFinite(Number(orderRaw)) ? Number(orderRaw) : null;
     out.push({ scope, start, end, code, begin, finish, order });
   }
   return out.length ? out : null;
@@ -304,26 +307,45 @@ function parseEventsCsv(raw) {
 }
 
 // --- 班表查詢邏輯 ---
+function sortShiftRules(list) {
+  const allHaveOrder = list.every(r => r.order !== null && r.order !== undefined);
+  return [...list].sort((a, b) => {
+    if (allHaveOrder && a.order !== b.order) return a.order - b.order;
+    return a.begin - b.begin || a.finish - b.finish || a.code.localeCompare(b.code, 'zh-Hant');
+  });
+}
+
+function hasSpecialRuleForDate(dateStr, rules) {
+  if (getDowFromDateStr(dateStr) === 3) return false;
+  const source = rules && rules.length ? rules : BUILTIN_RULES;
+  return source.some(r => r.scope === '特殊班制' && dateStr >= r.start && dateStr <= r.end);
+}
+
 function getRuleEntriesForDate(dateStr, holidays, rules) {
   const dow = getDowFromDateStr(dateStr);
   if (dow === 3) return [];
-  const isHol = dow === 0 || dow === 6 || holidays.includes(dateStr);
-  const base = isHol ? '假日' : '平日';
   const source = rules && rules.length ? rules : BUILTIN_RULES;
-  const applicable = source.filter(r =>
-    r.scope === base || r.scope === '每日' || (r.scope === '指定日期' && dateStr >= r.start && dateStr <= r.end)
-  );
+  const special = source.filter(r => r.scope === '特殊班制' && dateStr >= r.start && dateStr <= r.end);
+  const dated = source.filter(r => r.scope === '指定日期' && dateStr >= r.start && dateStr <= r.end);
   const byCode = new Map();
-  for (const r of applicable.filter(x => x.scope !== '指定日期')) byCode.set(r.code, r);
-  for (const r of applicable.filter(x => x.scope === '指定日期')) byCode.set(r.code, r);
-  return [...byCode.values()].sort((a, b) => a.order - b.order || a.begin - b.begin || a.code.localeCompare(b.code, 'zh-Hant'));
+  if (special.length) {
+    for (const r of dated) byCode.set(r.code, r);
+    for (const r of special) byCode.set(r.code, r);
+  } else {
+    const isHol = dow === 0 || dow === 6 || holidays.includes(dateStr);
+    const base = isHol ? '假日' : '平日';
+    for (const r of source.filter(x => x.scope === base || x.scope === '每日')) byCode.set(r.code, r);
+    for (const r of dated) byCode.set(r.code, r);
+  }
+  return sortShiftRules([...byCode.values()]);
 }
 
 function getDaySummary(dateStr, dataset, rules, events, favList) {
   const dow = getDowFromDateStr(dateStr);
   const closed = dow === 3;
-  const isHol = !closed && (dow === 0 || dow === 6 || dataset.holidays.includes(dateStr));
-  const dayType = closed ? '公休' : (dow === 0 || dow === 6 ? '週末' : (isHol ? '假日' : '平日'));
+  const isSpecial = !closed && hasSpecialRuleForDate(dateStr, rules);
+  const isHol = !closed && (isSpecial || dow === 0 || dow === 6 || dataset.holidays.includes(dateStr));
+  const dayType = closed ? '公休' : (isSpecial ? '特殊班制' : (dow === 0 || dow === 6 ? '週末' : (isHol ? '假日' : '平日')));
   const dayEvents = events.filter(e => dateStr >= e.start && dateStr <= e.end);
   const dayShifts = dataset.shifts.filter(s => s.date === dateStr);
   const ruleEntries = getRuleEntriesForDate(dateStr, dataset.holidays, rules);

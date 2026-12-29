@@ -1,4 +1,4 @@
-MOFU 沫芙｜女僕出勤手帳（v2.5.0）
+MOFU 沫芙｜女僕出勤手帳（v2.5.1）
 
 專案結構（Cloudflare Workers）：
 - worker.js                    ：Cloudflare Worker 後端代理、嚴格安全標頭、版本號長快取、/widget 路由與正式網域轉址
@@ -21,7 +21,7 @@ MOFU 沫芙｜女僕出勤手帳（v2.5.0）
 
 部署方式：
 - 部署命令：npx wrangler deploy
-- 改版更新快取：同步遞增 index.html / widget.html 的 ?v=2.5.0、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
+- 改版更新快取：同步遞增 index.html / widget.html 的 ?v=2.5.1、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
 - wrangler.jsonc 環境變數（vars）：
   * INDEX_GID    ：月份索引分頁 gid（必填，控制多月份班表對應）
   * EVENT_GID    ：活動索引分頁 gid（選填，未設定時不顯示活動功能）
@@ -51,7 +51,7 @@ Google 試算表欄位說明：
    - 同日可有多個活動；月曆顯示最多 2 個，點開日期可看全部。
 
 4. 班別規則分頁（SHIFT_GID）：適用範圍,開始日期,結束日期,班別,開始時間,結束時間,排序
-   - 適用範圍支援：平日、假日、每日、指定日期（時間格式 HH:MM，跨日可填 24:00 以上）。
+   - 適用範圍支援：平日、假日、每日、指定日期（疊加或覆蓋同名班別）、特殊班制（整天完全改用該組規則，不套用平／假日預設；亦支援別名「指定日期(取代)」）。時間格式 HH:MM，跨日可填 24:00 以上。
 
 5. 女僕檔案分頁（MAID_GID）：女僕,獸設,圖示,IG,狀態
    - IG 支援填入 @帳號、帳號或完整 Instagram 網址。
