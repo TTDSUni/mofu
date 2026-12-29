@@ -2,7 +2,7 @@
 // These must be at the very top of the file. Do not edit.
 // icon-color: brown; icon-glyph: calendar-alt;
 /*
- * 沫芙 MOFU｜iOS Scriptable 桌面小工具 (v2.5.1)
+ * 沫芙 MOFU｜iOS Scriptable 桌面小工具 (v2.5.2)
  * 資料來源：https://mofumaidcafe-unimade.com/ 公開班表 API（零維護、自動同步）
  *
  * 使用方式：
@@ -256,6 +256,7 @@ function parseSheetCsv(raw, aliasMap) {
   const cMaid = col(['女僕', '女仆', '女僕名稱', '女僕名字', '姓名', '名字', 'maid', 'name']);
   const cShift = col(['班別', '班次', '時段', '出勤班別', '上班班別', 'shift']);
   const cHol = col(['假日班制', '假日', '是否假日', '是否假日班制', '假日班', 'holiday']);
+  const cNote = col(['備註', '备注', '說明', '说明', 'note', 'notes']);
   if (cDate < 0 || cMaid < 0 || cShift < 0) return { shifts: [], holidays: [] };
 
   const shifts = [];
@@ -268,6 +269,7 @@ function parseSheetCsv(raw, aliasMap) {
     const maid = canonicalMaidName(r[cMaid], aliasMap);
     const shiftRaw = String(r[cShift] || '').trim();
     const holRaw = cHol >= 0 ? String(r[cHol] || '').trim() : '';
+    const note = cNote >= 0 ? String(r[cNote] || '').trim() : '';
     if (!date) continue;
     if (holRaw === '是' && ![0, 3, 6].includes(getDowFromDateStr(date))) {
       holidaySet.add(date);
@@ -279,7 +281,7 @@ function parseSheetCsv(raw, aliasMap) {
       const key = `${date}|${maid}|${part}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      shifts.push({ date, maid, shift: part });
+      shifts.push({ date, maid, shift: part, note });
     }
   }
   return { shifts, holidays: [...holidaySet] };
@@ -356,16 +358,26 @@ function getDaySummary(dateStr, dataset, rules, events, favList) {
 
   for (const r of ruleEntries) {
     seenCodes.add(r.code);
-    const maids = dayShifts.filter(s => s.shift === r.code).map(s => s.maid);
-    maids.sort((a, b) => (favSet.has(b) ? 1 : 0) - (favSet.has(a) ? 1 : 0));
-    rows.push({ code: r.code, time: formatShiftTime(r), maids });
+    const recs = dayShifts.filter(s => s.shift === r.code)
+      .sort((a, b) => (favSet.has(b.maid) ? 1 : 0) - (favSet.has(a.maid) ? 1 : 0));
+    rows.push({
+      code: r.code,
+      time: formatShiftTime(r),
+      maids: recs.map(s => s.maid),
+      notes: recs.map(s => s.note || '')
+    });
   }
   for (const s of dayShifts) {
     if (!seenCodes.has(s.shift)) {
       seenCodes.add(s.shift);
-      const maids = dayShifts.filter(x => x.shift === s.shift).map(x => x.maid);
-      maids.sort((a, b) => (favSet.has(b) ? 1 : 0) - (favSet.has(a) ? 1 : 0));
-      rows.push({ code: s.shift, time: '', maids });
+      const recs = dayShifts.filter(x => x.shift === s.shift)
+        .sort((a, b) => (favSet.has(b.maid) ? 1 : 0) - (favSet.has(a.maid) ? 1 : 0));
+      rows.push({
+        code: s.shift,
+        time: '',
+        maids: recs.map(x => x.maid),
+        notes: recs.map(x => x.note || '')
+      });
     }
   }
 
@@ -549,10 +561,13 @@ function getPalette() {
   };
 }
 
-function formatMaidList(maids, favSet, maxNames) {
+function formatMaidList(maids, favSet, maxNames, notes) {
   if (!maids.length) return '尚無排班';
   const shown = maxNames && maids.length > maxNames ? maids.slice(0, maxNames) : maids;
-  const text = shown.map(m => (favSet.has(m) ? `★${m}` : m)).join('、');
+  const text = shown.map((m, i) => {
+    const n = notes && notes[i] ? `(${notes[i]})` : '';
+    return (favSet.has(m) ? `★${m}` : m) + n;
+  }).join('、');
   return maxNames && maids.length > maxNames ? `${text} +${maids.length - maxNames}` : text;
 }
 
@@ -605,7 +620,7 @@ function addShiftRows(parent, summary, published, favSet, C, opts) {
     codeText.lineLimit = 1;
 
     const hasFav = row.maids.some(m => favSet.has(m));
-    const namesText = box.addText(formatMaidList(row.maids, favSet, maxNames));
+    const namesText = box.addText(formatMaidList(row.maids, favSet, maxNames, row.notes));
     namesText.font = Font.systemFont(compact ? 11 : 12);
     namesText.textColor = hasFav ? C.highlight : C.ink;
     namesText.lineLimit = compact ? 2 : 2;
@@ -643,7 +658,7 @@ function buildLockScreenWidget(vm) {
   } else {
     const maxLines = todayFav ? 1 : 2;
     for (const r of vm.today.rows.slice(0, maxLines)) {
-      const line = w.addText(`${r.code}：${formatMaidList(r.maids, favSet, 4)}`);
+      const line = w.addText(`${r.code}：${formatMaidList(r.maids, favSet, 4, r.notes)}`);
       line.font = Font.systemFont(11);
       line.lineLimit = 1;
     }

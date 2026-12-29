@@ -1088,6 +1088,16 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none}
   font-size:12px;
 }
 .widget-pwa-note{margin-top:0}
+.chip-note{
+  font-size:.86em;
+  font-weight:700;
+  color:var(--accent-deep, var(--accent));
+  opacity:.95;
+  margin-left:3px;
+}
+.tag .chip-note{
+  font-size:.88em;
+}
 
 @media (max-width: 900px){
   .logo{font-size:52px}

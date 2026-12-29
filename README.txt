@@ -1,4 +1,4 @@
-MOFU 沫芙｜女僕出勤手帳（v2.5.1）
+MOFU 沫芙｜女僕出勤手帳（v2.5.2）
 
 專案結構（Cloudflare Workers）：
 - worker.js                    ：Cloudflare Worker 後端代理、嚴格安全標頭、版本號長快取、/widget 路由與正式網域轉址
@@ -21,7 +21,7 @@ MOFU 沫芙｜女僕出勤手帳（v2.5.1）
 
 部署方式：
 - 部署命令：npx wrangler deploy
-- 改版更新快取：同步遞增 index.html / widget.html 的 ?v=2.5.1、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
+- 改版更新快取：同步遞增 index.html / widget.html 的 ?v=2.5.2、app.js 的 APP_VERSION 與 sw.js 的 VERSION 即可。
 - wrangler.jsonc 環境變數（vars）：
   * INDEX_GID    ：月份索引分頁 gid（必填，控制多月份班表對應）
   * EVENT_GID    ：活動索引分頁 gid（選填，未設定時不顯示活動功能）
@@ -40,9 +40,10 @@ Google 試算表欄位說明：
 1. 月份索引分頁（INDEX_GID）：月份,gid
    - 月份格式為 YYYY-MM，gid 為該月份分頁的純數字 ID。
 
-2. 各月份班表分頁：日期,女僕,班別,假日班制（選填）
+2. 各月份班表分頁：日期,女僕,班別,假日班制（選填）,備註（選填）
    - 班別可用 + 合併同日多班（例如：早+中、早+晚）。
    - 假日班制可填「是」或「否」，用於國定假日套用假日班制；週三固定公休。
+   - 備註（選填）：可填「最終出勤」、「代班」、「特裝」等，會顯示在今日／明日卡、當日彈窗、女僕個人出勤彈窗、.ics 匯出、Android /widget 與 iOS Scriptable 小工具。
 
 3. 活動索引分頁（EVENT_GID）：活動名稱,開始日期,結束日期,顏色,備註
    - 單日活動：開始日期＝結束日期，或結束日期留空。

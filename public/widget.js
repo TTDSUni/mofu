@@ -238,6 +238,7 @@
     const cMaid = col(['女僕', '女仆', '女僕名稱', '女僕名字', '姓名', '名字', 'maid', 'name']);
     const cShift = col(['班別', '班次', '時段', '出勤班別', '上班班別', 'shift']);
     const cHol = col(['假日班制', '假日', '是否假日', '是否假日班制', '假日班', 'holiday']);
+    const cNote = col(['備註', '备注', '說明', '说明', 'note', 'notes']);
     if (cDate < 0 || cMaid < 0 || cShift < 0) return { shifts: [], holidays: [] };
 
     const shifts = [];
@@ -250,6 +251,7 @@
       const maid = canonicalMaidName(r[cMaid], aliasMap);
       const shiftRaw = String(r[cShift] || '').trim();
       const holRaw = cHol >= 0 ? String(r[cHol] || '').trim() : '';
+      const note = cNote >= 0 ? String(r[cNote] || '').trim() : '';
       if (!date) continue;
       if (holRaw === '是' && ![0, 3, 6].includes(getDowFromDateStr(date))) {
         holidaySet.add(date);
@@ -261,7 +263,7 @@
         const key = `${date}|${maid}|${part}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        shifts.push({ date, maid, shift: part });
+        shifts.push({ date, maid, shift: part, note });
       }
     }
     return { shifts, holidays: [...holidaySet] };
@@ -337,16 +339,26 @@
 
     for (const r of ruleEntries) {
       seenCodes.add(r.code);
-      const maids = dayShifts.filter(s => s.shift === r.code).map(s => s.maid);
-      maids.sort((a, b) => (favSet.has(b) ? 1 : 0) - (favSet.has(a) ? 1 : 0));
-      rows.push({ code: r.code, time: formatShiftTime(r), maids });
+      const recs = dayShifts.filter(s => s.shift === r.code)
+        .sort((a, b) => (favSet.has(b.maid) ? 1 : 0) - (favSet.has(a.maid) ? 1 : 0));
+      rows.push({
+        code: r.code,
+        time: formatShiftTime(r),
+        maids: recs.map(s => s.maid),
+        notes: recs.map(s => s.note || '')
+      });
     }
     for (const s of dayShifts) {
       if (!seenCodes.has(s.shift)) {
         seenCodes.add(s.shift);
-        const maids = dayShifts.filter(x => x.shift === s.shift).map(x => x.maid);
-        maids.sort((a, b) => (favSet.has(b) ? 1 : 0) - (favSet.has(a) ? 1 : 0));
-        rows.push({ code: s.shift, time: '', maids });
+        const recs = dayShifts.filter(x => x.shift === s.shift)
+          .sort((a, b) => (favSet.has(b.maid) ? 1 : 0) - (favSet.has(a.maid) ? 1 : 0));
+        rows.push({
+          code: s.shift,
+          time: '',
+          maids: recs.map(x => x.maid),
+          notes: recs.map(x => x.note || '')
+        });
       }
     }
 
@@ -535,13 +547,14 @@
       } else {
         row.maids.forEach((name, idx) => {
           if (idx > 0) namesEl.appendChild(document.createTextNode('、'));
+          const note = row.notes && row.notes[idx] ? `（${row.notes[idx]}）` : '';
           if (favSet.has(name)) {
             const strong = document.createElement('span');
             strong.className = 'w-fav-name';
-            strong.textContent = `★${name}`;
+            strong.textContent = `★${name}${note}`;
             namesEl.appendChild(strong);
           } else {
-            namesEl.appendChild(document.createTextNode(name));
+            namesEl.appendChild(document.createTextNode(`${name}${note}`));
           }
         });
       }

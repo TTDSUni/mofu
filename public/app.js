@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const APP_VERSION = '2.5.1';
+  const APP_VERSION = '2.5.2';
   const FAV_KEY = 'mofu-fav-maids-v1';
   const THEME_KEY = 'mofu-theme-v1';
   const BINGO_PREFIX = 'mofu-bingo-v1-';
@@ -399,15 +399,24 @@
 
   function reapplyMaidNormalization(dataset) {
     if (!dataset || !Array.isArray(dataset.shifts)) return;
-    const seen = new Set();
+    const seen = new Map();
     const deduped = [];
     for (const rec of dataset.shifts) {
       const raw = rec.rawMaid ?? rec.maid;
       const norm = normalizeMaidName(raw);
       const key = [rec.date, norm, rec.shift].join('|');
-      if (seen.has(key)) continue;
-      seen.add(key);
-      deduped.push({ ...rec, rawMaid: raw, maid: norm });
+      const note = String(rec.note || '').trim();
+      if (seen.has(key)) {
+        const existing = seen.get(key);
+        if (note && !existing.note) existing.note = note;
+        else if (note && existing.note && !existing.note.split('／').includes(note)) {
+          existing.note = `${existing.note}／${note}`;
+        }
+        continue;
+      }
+      const next = { ...rec, rawMaid: raw, maid: norm, note };
+      seen.set(key, next);
+      deduped.push(next);
     }
     dataset.shifts = deduped;
     dataset.maids = [...new Set(deduped.map(x => x.maid))];
@@ -599,6 +608,12 @@
     const unmatched = unique.filter(code => !rules.some(r => r.code === code));
     const dayEvs = eventsOn(date);
     const evDesc = dayEvs.length ? '\n\n當日活動：\n' + dayEvs.map(e => `• ${e.name}`).join('\n') : '';
+    const shiftNotes = [...new Set(
+      data.shifts
+        .filter(x => x.maid === maid && x.date === date && unique.includes(x.shift) && x.note)
+        .map(x => x.note)
+    )];
+    const noteDesc = shiftNotes.length ? `\n備註：${shiftNotes.join('、')}` : '';
     const maidHash = asciiSlugHash(maid);
     const vevents = [];
 
@@ -624,7 +639,7 @@
         finish: block.finish,
         label: codes.join('+'),
         summary: `🎀 MOFU｜${maid}（${codes.join('+')}班）`,
-        description: `女僕：${maid}\n班別：\n${timeDesc}${evDesc}`
+        description: `女僕：${maid}\n班別：\n${timeDesc}${noteDesc}${evDesc}`
       });
     });
 
@@ -636,7 +651,7 @@
         allDay: true,
         label: unmatched.join('+'),
         summary: `🎀 MOFU｜${maid}（${unmatched.join('+')}班）`,
-        description: `女僕：${maid}\n班別：\n${timeDesc}${evDesc}`
+        description: `女僕：${maid}\n班別：\n${timeDesc}${noteDesc}${evDesc}`
       });
     }
 
@@ -656,7 +671,7 @@
     }
     lines.push('【出勤名單】');
     for (const [key, time] of defs) {
-      const names = shifts.filter(x => x.shift === key).map(x => x.maid);
+      const names = shifts.filter(x => x.shift === key).map(x => x.note ? `${x.maid}（${x.note}）` : x.maid);
       lines.push(`${key}班 (${time})：${names.length ? names.join('、') : '尚未公布'}`);
     }
     const rules = getShiftRuleEntries(d);
@@ -1256,10 +1271,10 @@
           body = '<div class="muted hint">尚無已登錄班表</div>';
         } else {
           body = defs.map(([code]) => {
-            const names = shifts.filter(x => x.shift === code).map(x => x.maid)
-              .sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
-            if (!names.length) return '';
-            const chips = names.map(n => `<span class="tag ${isFav(n) ? 'fav' : ''}">${isFav(n) ? '★ ' : ''}${escapeHtml(n)}</span>`).join('');
+            const recs = shifts.filter(x => x.shift === code)
+              .sort((a, b) => (isFav(b.maid) ? 1 : 0) - (isFav(a.maid) ? 1 : 0));
+            if (!recs.length) return '';
+            const chips = recs.map(r => `<span class="tag ${isFav(r.maid) ? 'fav' : ''}">${isFav(r.maid) ? '★ ' : ''}${escapeHtml(r.maid)}${r.note ? `<span class="chip-note">· ${escapeHtml(r.note)}</span>` : ''}</span>`).join('');
             return `<div class="quick-shift-line"><span class="quick-shift-code">${escapeHtml(code)}班</span><div class="mini-tags">${chips}</div></div>`;
           }).filter(Boolean).join('');
         }
@@ -1453,12 +1468,12 @@
       return;
     }
     document.getElementById('dayDetail').innerHTML = defs.map(([key, time]) => {
-      const names = shifts.filter(x => x.shift === key).map(x => x.maid)
-        .sort((a, b) => (isFav(b) ? 1 : 0) - (isFav(a) ? 1 : 0));
+      const recs = shifts.filter(x => x.shift === key)
+        .sort((a, b) => (isFav(b.maid) ? 1 : 0) - (isFav(a.maid) ? 1 : 0));
       return `
         <div class="shift-row">
           <div class="clock">${escapeHtml(key)}班<span>${escapeHtml(time)}</span></div>
-          <div class="chips">${names.length ? names.map(n => `<span class="chip ${isFav(n) ? 'fav' : ''}">${isFav(n) ? '★ ' : ''}${escapeHtml(n)}</span>`).join('') : '<span class="muted hint">尚未公布</span>'}</div>
+          <div class="chips">${recs.length ? recs.map(r => `<span class="chip ${isFav(r.maid) ? 'fav' : ''}">${isFav(r.maid) ? '★ ' : ''}${escapeHtml(r.maid)}${r.note ? `<span class="chip-note">· ${escapeHtml(r.note)}</span>` : ''}</span>`).join('') : '<span class="muted hint">尚未公布</span>'}</div>
         </div>
       `;
     }).join('');
@@ -1563,15 +1578,22 @@
     }
 
     const grouped = new Map();
+    const notesByDate = new Map();
     for (const rec of rows) {
       if (!grouped.has(rec.date)) grouped.set(rec.date, []);
       grouped.get(rec.date).push(rec.shift);
+      if (rec.note) {
+        if (!notesByDate.has(rec.date)) notesByDate.set(rec.date, []);
+        if (!notesByDate.get(rec.date).includes(rec.note)) notesByDate.get(rec.date).push(rec.note);
+      }
     }
     detail.innerHTML = rows.length
       ? [...grouped].map(([date, shiftNames]) => {
           const defs = getShiftDefs(parseDate(date));
           const unique = [...new Set(shiftNames)].sort((a, b) => shiftRank(date, a) - shiftRank(date, b));
           const times = unique.map(n => defs.find(y => y[0] === n)?.[1] || '請確認時段');
+          const dayNotes = notesByDate.get(date) || [];
+          const noteHtml = dayNotes.length ? `<span class="chip-note">· ${escapeHtml(dayNotes.join('、'))}</span>` : '';
           const dayBlocks = makeMaidDayEvents(selectedMaid, date, unique);
           const gcalLinks = dayBlocks.length <= 1
             ? dayBlocks.map(ev => `<a class="btn-link small" href="${escapeHtml(googleCalendarUrl(ev))}" target="_blank" rel="noopener noreferrer" title="加入 Google 日曆" aria-label="將 ${escapeHtml(selectedMaid)} ${escapeHtml(dateName(date))} 加入 Google 日曆">🗓️</a>`).join('')
@@ -1580,7 +1602,7 @@
             <div class="personday">
               <strong>${dateName(date)}</strong>
               <div class="inline-actions">
-                <span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}</span>
+                <span class="chip">${escapeHtml(unique.join('+'))}班 · ${escapeHtml(times.join('、'))}${noteHtml}</span>
                 <button type="button" class="small" data-action="export-single-shift-ics" data-maid="${escapeHtml(selectedMaid)}" data-date="${escapeHtml(date)}" title="下載 .ics（含 1 小時前提醒）" aria-label="下載 ${escapeHtml(selectedMaid)} ${escapeHtml(dateName(date))} 行事曆檔案">📅</button>
                 ${gcalLinks}
                 <button type="button" class="small" data-action="jump-to-date" data-date="${escapeHtml(date)}">查看</button>
@@ -1949,14 +1971,15 @@
       date: ['日期', '出勤日期', '上班日期', '排班日期', 'date'],
       maid: ['女僕', '女仆', '女僕名稱', '女僕名字', '姓名', '名字', 'maid', 'name'],
       shift: ['班別', '班次', '時段', '出勤班別', '上班班別', 'shift'],
-      holiday: ['假日班制', '假日', '是否假日', '是否假日班制', '假日班', 'holiday']
+      holiday: ['假日班制', '假日', '是否假日', '是否假日班制', '假日班', 'holiday'],
+      note: ['備註', '备注', '說明', '说明', 'note', 'notes']
     };
     const matchColumn = arr => headers.findIndex(h => arr.some(alias => h.toLowerCase() === alias.toLowerCase()));
     const columns = Object.fromEntries(Object.entries(aliases).map(([name, arr]) => [name, matchColumn(arr)]));
     if (columns.date < 0 || columns.maid < 0 || columns.shift < 0) {
       throw Error('CSV 必須含「日期、女僕、班別」三個欄位');
     }
-    const used = [columns.date, columns.maid, columns.shift, columns.holiday].filter(n => n >= 0);
+    const used = [columns.date, columns.maid, columns.shift, columns.holiday, columns.note].filter(n => n >= 0);
     if (new Set(used).size !== used.length) throw Error('CSV 表頭對應到重複欄位');
     const output = { maids: [], shifts: [], holidays: [] }, seen = new Set(), holidayFlags = new Map();
 
@@ -1985,7 +2008,8 @@
       const maid = normalizeMaidName(rawMaid);
       const shift = String(r[columns.shift] ?? '').trim();
       const holiday = columns.holiday >= 0 ? String(r[columns.holiday] ?? '').trim() : '';
-      if (!rawDate && !rawMaid && !shift && !holiday) continue;
+      const note = columns.note >= 0 ? String(r[columns.note] ?? '').trim() : '';
+      if (!rawDate && !rawMaid && !shift && !holiday && !note) continue;
       const date = normalizeSheetDate(rawDate);
       if (rawDate && date === null) throw Error(`第 ${i + 1} 行日期「${rawDate}」無法辨識`);
       if (maid && !output.maids.includes(maid)) output.maids.push(maid);
@@ -2007,7 +2031,7 @@
           const key = [date, maid, part].join('|');
           if (seen.has(key)) throw Error(`第 ${i + 1} 行有重複班次：${maid} ${part}班`);
           seen.add(key);
-          output.shifts.push({ date, maid, rawMaid, shift: part });
+          output.shifts.push({ date, maid, rawMaid, shift: part, note });
         }
       } else if (date && maid) {
         throw Error(`第 ${i + 1} 行有日期和女僕，但沒有填班別`);
